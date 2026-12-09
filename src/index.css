@@ -1,0 +1,272 @@
+@import "tailwindcss";
+
+/* 픽셀 감성 한글 폰트 (둥근모꼴). 학교망에서 막히면 public/fonts/ 로 옮기고 이 주소만 바꾼다. */
+@font-face {
+  font-family: 'DungGeunMo';
+  src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_six@1.2/DungGeunMo.woff') format('woff');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+@theme {
+  --font-pixel: 'DungGeunMo', 'Pretendard', system-ui, sans-serif;
+  --font-readable: 'Pretendard', system-ui, sans-serif;
+
+  /* 카페 팔레트 (따뜻한 야간 카페 톤) */
+  --color-cafe-night: #1b1428;
+  --color-cafe-wood: #6b3f2a;
+  --color-cafe-wood-dark: #3e2418;
+  --color-cafe-cream: #f5e6c8;
+  --color-cafe-paper: #fff6e3;
+  --color-cafe-ink: #2a1a22;
+  --color-cafe-amber: #f2a541;
+  --color-cafe-lamp: #ffd47a;
+  --color-cafe-teal: #3d7a7a;
+  --color-cafe-rose: #d9707a;
+  --color-cafe-mint: #7fbf8a;
+}
+
+html {
+  font-size: 18px;
+}
+html[data-size='large'] {
+  font-size: 21px;
+}
+html[data-size='xlarge'] {
+  font-size: 24px;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-cafe-night);
+  color: var(--color-cafe-cream);
+  font-family: var(--font-pixel);
+  line-height: 1.6;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+/* 가독성 폰트 모드: <html data-font="readable"> */
+html[data-font='readable'] body {
+  font-family: var(--font-readable);
+}
+
+.font-readable {
+  font-family: var(--font-readable);
+}
+
+/* 픽셀아트 SVG/Canvas 선명하게 */
+.pixelated {
+  image-rendering: pixelated;
+  shape-rendering: crispEdges;
+}
+
+/* 키보드 초점 뚜렷하게 */
+:focus-visible {
+  outline: 4px solid #ffd47a;
+  outline-offset: 3px;
+}
+
+/* ---------- 픽셀 UI 부품 ---------- */
+@layer components {
+  .pixel-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4em;
+    min-height: 48px;
+    min-width: 48px;
+    padding: 0.45em 1em;
+    border: 3px solid var(--color-cafe-ink);
+    border-radius: 6px;
+    background: var(--color-cafe-amber);
+    color: var(--color-cafe-ink);
+    box-shadow: inset 0 -4px 0 rgb(0 0 0 / 0.18), 0 4px 0 var(--color-cafe-ink);
+    cursor: pointer;
+    transition: transform 0.06s, box-shadow 0.06s, filter 0.1s;
+    user-select: none;
+  }
+  .pixel-btn:hover:not(:disabled) {
+    filter: brightness(1.07);
+  }
+  .pixel-btn:active:not(:disabled) {
+    transform: translateY(3px);
+    box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.18), 0 1px 0 var(--color-cafe-ink);
+  }
+  .pixel-btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+  .pixel-btn-cream {
+    background: var(--color-cafe-paper);
+  }
+  .pixel-btn-teal {
+    background: #7cc0bd;
+  }
+  .pixel-btn-rose {
+    background: #f0a3a9;
+  }
+  .pixel-btn-dark {
+    background: #4d3446;
+    color: var(--color-cafe-cream);
+  }
+
+  .pixel-panel {
+    border: 4px solid var(--color-cafe-ink);
+    border-radius: 8px;
+    background: var(--color-cafe-paper);
+    color: var(--color-cafe-ink);
+    box-shadow: inset 0 0 0 3px #e9d3ad, 0 6px 0 rgb(0 0 0 / 0.35);
+  }
+  .pixel-panel-dark {
+    border: 4px solid #120c10;
+    border-radius: 8px;
+    background: #2a1d2c;
+    color: var(--color-cafe-cream);
+    box-shadow: inset 0 0 0 3px #4d3446, 0 6px 0 rgb(0 0 0 / 0.35);
+  }
+  .name-tag {
+    display: inline-block;
+    padding: 0.1em 0.8em;
+    border: 3px solid var(--color-cafe-ink);
+    border-radius: 6px;
+    background: var(--color-cafe-amber);
+    color: var(--color-cafe-ink);
+  }
+  .term {
+    text-decoration: underline dotted 2px;
+    text-underline-offset: 4px;
+    cursor: help;
+  }
+}
+
+/* ---------- 애니메이션 ---------- */
+@keyframes flicker {
+  0%, 100% { opacity: 1; }
+  45% { opacity: 0.96; }
+  50% { opacity: 0.9; }
+  55% { opacity: 0.97; }
+}
+@keyframes enter {
+  from { transform: translateX(60%); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+@keyframes leave {
+  from { transform: translateX(0); opacity: 1; }
+  to { transform: translateX(-60%); opacity: 0; }
+}
+@keyframes pop {
+  0% { transform: scale(0.6); opacity: 0; }
+  70% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); }
+}
+@keyframes steam {
+  0% { transform: translateY(0); opacity: 0; }
+  30% { opacity: 0.8; }
+  100% { transform: translateY(-120%); opacity: 0; }
+}
+@keyframes drop-in {
+  from { transform: translateY(-60%); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes sparkle {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(255 212 122 / 0); }
+  50% { box-shadow: 0 0 0 6px rgb(255 212 122 / 0.9); }
+}
+@keyframes bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes twinkle {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+@keyframes neon {
+  0%, 100% { opacity: 1; }
+  92% { opacity: 1; }
+  94% { opacity: 0.55; }
+  96% { opacity: 1; }
+}
+@keyframes drip {
+  0% { transform: translateY(-2px) scaleY(0.3); opacity: 0; }
+  30% { opacity: 1; }
+  100% { transform: translateY(3px) scaleY(1); opacity: 0; }
+}
+@keyframes puff {
+  0% { transform: translate(0, 0) scale(0.6); opacity: 0; }
+  20% { opacity: 0.75; }
+  100% { transform: translate(-3px, -16px) scale(2.2); opacity: 0; }
+}
+@keyframes react {
+  0% { transform: translateY(0); }
+  30% { transform: translateY(-3%); }
+  60% { transform: translateY(0.6%); }
+  100% { transform: translateY(0); }
+}
+@keyframes tray-up {
+  from { transform: translateY(40px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes pour {
+  0% { transform: scaleY(0); opacity: 0.9; }
+  25% { transform: scaleY(1); opacity: 0.95; }
+  80% { transform: scaleY(1); opacity: 0.9; }
+  100% { transform: scaleY(1); opacity: 0; }
+}
+@keyframes stamp {
+  0% { transform: scale(2.2) rotate(var(--rot, -8deg)); opacity: 0; }
+  60% { transform: scale(0.92) rotate(var(--rot, -8deg)); opacity: 1; }
+  100% { transform: scale(1) rotate(var(--rot, -8deg)); opacity: 1; }
+}
+@keyframes sdrop {
+  0% { transform: translateY(-16px); opacity: 0; }
+  60% { transform: translateY(1px); opacity: 1; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+@keyframes bubble {
+  0% { transform: translateY(0); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translateY(-20px); opacity: 0; }
+}
+@keyframes wiggle {
+  0%, 100% { transform: rotate(0); }
+  25% { transform: rotate(-4deg); }
+  75% { transform: rotate(4deg); }
+}
+
+.anim-twinkle { animation: twinkle 2.6s ease-in-out infinite; }
+.anim-neon { animation: neon 6s linear infinite; }
+.anim-drip { animation: drip 1.4s ease-in infinite; transform-box: fill-box; transform-origin: top; }
+.anim-puff { animation: puff 2.6s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+.anim-react { animation: react 0.5s ease-out both; }
+.anim-tray { animation: tray-up 0.35s ease-out both; }
+.anim-pour { animation: pour 0.8s ease-out both; transform-origin: top; transform-box: fill-box; }
+.anim-stamp { animation: stamp 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+.anim-sdrop { animation: sdrop 0.45s ease-out both; }
+.anim-bubble { animation: bubble 1.8s ease-in infinite; }
+.anim-wiggle { animation: wiggle 0.5s ease-in-out 2; }
+.anim-flicker { animation: flicker 5s ease-in-out infinite; }
+.anim-enter { animation: enter 0.8s ease-out both; }
+.anim-leave { animation: leave 0.8s ease-in both; }
+.anim-pop { animation: pop 0.35s ease-out both; }
+.anim-steam { animation: steam 2.2s ease-out infinite; }
+.anim-drop { animation: drop-in 0.3s ease-out both; }
+.anim-sparkle { animation: sparkle 1.2s ease-in-out infinite; }
+.anim-bob { animation: bob 1s ease-in-out infinite; }
+
+/* 움직임 줄이기 */
+html[data-motion='reduce'] *,
+html[data-motion='reduce'] *::before,
+html[data-motion='reduce'] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+}
