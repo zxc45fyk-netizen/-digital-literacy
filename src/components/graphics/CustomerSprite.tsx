@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { Customer, Expression } from '../../types'
 import { PORTRAIT_H, PORTRAIT_W, buildPortrait, frameKey } from './character/portrait'
 import type { Pose, PortraitFrame } from './character/portrait'
@@ -35,11 +35,10 @@ function frameImage(customer: Customer, f: PortraitFrame): ImageData {
 }
 
 /**
- * 학생 손님 픽셀 초상화 (96×120, 장면과 같은 픽셀 크기).
+ * 학생 손님 픽셀 초상화 (128×160, 장면과 같은 픽셀 크기).
  * 대기: 숨쉬기(어깨 1px), 눈 깜빡임. 말할 때: 입 열고 닫기 + 고개 까딱. 표정이 바뀌면 들썩이며 감정 말풍선.
  */
 export function CustomerSprite({ customer, expression, talking = false, pose = 'rest', animate = true, className }: Props) {
-  const canvasRef = useRef<HTMLCanvasElement>(null)
   const [blink, setBlink] = useState(false)
   const [breath, setBreath] = useState(0)
   const [mouth, setMouth] = useState({ open: false, dy: 0 })
@@ -106,20 +105,24 @@ export function CustomerSprite({ customer, expression, talking = false, pose = '
   const headDy = animate && talking ? mouth.dy : 0
   const breathDy = animate ? breath : 0
 
-  useEffect(() => {
-    const ctx = canvasRef.current?.getContext('2d')
-    if (!ctx) return
-    const frame: PortraitFrame = { expression, blink: eyesShut, mouthOpen, pose, headDy, breath: breathDy }
-    ctx.clearRect(0, 0, PORTRAIT_W, PORTRAIT_H)
-    ctx.putImageData(frameImage(customer, frame), 0, 0)
-  }, [customer, expression, eyesShut, mouthOpen, pose, headDy, breathDy])
+  const frame: PortraitFrame = { expression, blink: eyesShut, mouthOpen, pose, headDy, breath: breathDy }
+  const img = frameImage(customer, frame)
+
+  // 콜백 ref로 그린다: 프레임이 바뀔 때뿐 아니라 canvas가 새로 만들어질 때(감정 말풍선이 뜨고 질 때
+  // 들썩임 효과를 다시 시작하려고 감싼 div를 새로 붙인다)도 바로 그려서 손님이 사라지지 않는다.
+  const paint = useCallback(
+    (canvas: HTMLCanvasElement | null) => {
+      canvas?.getContext('2d')?.putImageData(img, 0, 0)
+    },
+    [img],
+  )
 
   const e = emote ? EMOTES[emote.expr] : undefined
   return (
     <div className={`relative ${className ?? ''}`}>
       <div key={emote?.n ?? 0} className={`h-full w-full ${animate && emote ? 'anim-react' : ''}`}>
         <canvas
-          ref={canvasRef}
+          ref={paint}
           width={PORTRAIT_W}
           height={PORTRAIT_H}
           role="img"
