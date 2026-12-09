@@ -75,7 +75,7 @@ export function ChoiceCards({ choices, wrongIdx, onPick }: Props) {
               disabled={wrong}
               onClick={() => onPick(c, i)}
               className={`pixel-btn pixel-btn-cream min-h-24 flex-1 !items-start !justify-start !gap-3 !py-3 !pr-14 text-left text-[1.15rem] leading-snug ${
-                wrong ? 'line-through' : 'hover:-translate-y-0.5'
+                wrong ? 'line-through' : 'hover:ring-4 hover:ring-cafe-lamp/70'
               }`}
             >
               <span

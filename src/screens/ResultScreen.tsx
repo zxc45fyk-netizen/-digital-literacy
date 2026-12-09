@@ -52,7 +52,12 @@ export function ResultScreen({ record, onHome }: { record: PlayRecord; onHome: (
               <SpeakButton text={`${headline} ${message}`} size="sm" />
             </div>
             <p className="mt-2 text-sm opacity-80">
-              첫 번에 맞힌 상담 <b className="text-lg">{record.score}</b>개 · 힌트 {record.hintCount}번 ·{' '}
+              {record.stepTotal ? (
+                <>
+                  첫 번에 맞힌 상담 단계 <b className="text-lg">{record.stepScore ?? 0}</b> / {record.stepTotal} ·{' '}
+                </>
+              ) : null}
+              첫 번에 찾은 해결 방법 <b className="text-lg">{record.score}</b>개 · 힌트 {record.hintCount}번 ·{' '}
               <span className="text-[#2e7d4f]">✔ 오늘 기록이 저장됐어요</span>
             </p>
           </div>
@@ -63,7 +68,7 @@ export function ResultScreen({ record, onHome }: { record: PlayRecord; onHome: (
         <h2 id="stamp-title" className="mb-1 text-xl">
           🏅 오늘 지킨 개인정보 스탬프 {stamps.length}개
         </h2>
-        <p className="mb-3 text-sm opacity-75">⭐ 별이 붙은 도장은 첫 번에 해결한 고민이에요. 모든 도장이 소중한 도장이에요!</p>
+        <p className="mb-3 text-sm opacity-75">⭐ 별이 붙은 도장은 마지막 해결 방법을 첫 번에 찾은 상담이에요. 모든 도장이 소중한 도장이에요!</p>
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
           {stamps.map((s, i) => {
             const style = STAMP_STYLE[s.category]

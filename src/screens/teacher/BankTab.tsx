@@ -5,7 +5,7 @@ import { useApp } from '../../context/AppContext'
 import { BUILTIN_QUESTIONS } from '../../data/questions'
 import { CUSTOMERS } from '../../data/customers'
 import { DRINKS } from '../../data/drinks'
-import { CATEGORY_GUIDE, DEFAULT_HIGH_PROMPT, makeOrderLine } from '../../data/questions/builder'
+import { CATEGORY_GUIDE, DEFAULT_HIGH_PROMPT, defaultSteps, makeOrderLine } from '../../data/questions/builder'
 import { EMPTY_OVERRIDES } from '../../lib/storage'
 import { listBank, nextCustomId } from '../../lib/questionBank'
 import type { BankEntry } from '../../lib/questionBank'
@@ -28,6 +28,7 @@ function blankQuestion(id: string, category: CategoryId): Question {
     orderLine: makeOrderLine(customerId, drinkId, ''),
     story: '',
     easyStory: '',
+    steps: defaultSteps(),
     question: '',
     easyQuestion: '',
     low: { choices: [choice(true), choice(false)] },
@@ -58,7 +59,7 @@ export function BankTab() {
       if (!showHidden && e.hidden) return false
       if (!q) return true
       const qq = e.question
-      const hay = [qq.id, qq.title, qq.story, qq.question, qq.tip, ...qq.high.acceptedKeywords].join(' ').replace(/\s+/g, '')
+      const hay = [qq.id, qq.title, qq.story, ...(qq.steps ?? []).map((s) => s.reply), qq.question, qq.tip, ...qq.high.acceptedKeywords].join(' ').replace(/\s+/g, '')
       return hay.includes(q)
     })
   }, [entries, filter, query, showHidden])
@@ -82,29 +83,29 @@ export function BankTab() {
       setOverrides({ ...overrides, edited: { ...overrides.edited, [q.id]: { ...q, source: 'builtin' } } })
     }
     setEditing(null)
-    notify(`"${q.title}" 문항을 저장했어요.`)
+    notify(`"${q.title}" 상담을 저장했어요.`)
   }
 
   const toggleHidden = (id: string, hide: boolean) => {
     const hidden = hide ? [...new Set([...overrides.hidden, id])] : overrides.hidden.filter((x) => x !== id)
     setOverrides({ ...overrides, hidden })
-    notify(hide ? '문항을 숨겼어요. 게임에 나오지 않아요.' : '문항을 다시 보이게 했어요.')
+    notify(hide ? '상담을 숨겼어요. 게임에 나오지 않아요.' : '상담을 다시 보이게 했어요.')
   }
 
   const restoreOriginal = (id: string) => {
     const edited = { ...overrides.edited }
     delete edited[id]
     setOverrides({ ...overrides, edited })
-    notify('처음 문항으로 되돌렸어요.')
+    notify('처음 상담 내용으로 되돌렸어요.')
   }
 
   return (
     <>
       <Card
-        title={`문제은행 (출제 가능 ${counts.all}문항)`}
+        title={`문제은행 (출제 가능 상담 ${counts.all}개)`}
         actions={
           <>
-            <select value={newCategory} onChange={(e) => setNewCategory(e.target.value as CategoryId)} className="h-11 rounded-md border-3 border-cafe-ink px-2" aria-label="새 문항 카테고리">
+            <select value={newCategory} onChange={(e) => setNewCategory(e.target.value as CategoryId)} className="h-11 rounded-md border-3 border-cafe-ink px-2" aria-label="새 상담 카테고리">
               {CATEGORY_IDS.map((c) => (
                 <option key={c} value={c}>
                   {CATEGORY_LABELS[c]}
@@ -116,7 +117,7 @@ export function BankTab() {
               className="pixel-btn"
               onClick={() => setEditing({ q: blankQuestion(nextCustomId(overrides), newCategory), isNew: true, status: 'custom' })}
             >
-              ＋ 새 문항 추가
+              ＋ 새 상담 추가
             </button>
             <button type="button" className="pixel-btn pixel-btn-cream" onClick={() => setConfirmReset(true)}>
               ↺ 기본 문제은행으로
@@ -144,14 +145,14 @@ export function BankTab() {
             onChange={(e) => setQuery(e.target.value)}
             placeholder="제목, 지문, 키워드, ID로 찾기"
             className="h-11 flex-1 rounded-md border-3 border-cafe-ink px-3"
-            aria-label="문항 검색"
+            aria-label="상담 검색"
           />
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" className="h-5 w-5" checked={showHidden} onChange={(e) => setShowHidden(e.target.checked)} />
-            숨긴 문항도 보기
+            숨긴 상담도 보기
           </label>
         </div>
-        <p className="mb-2 text-sm opacity-70">{filtered.length}개 문항</p>
+        <p className="mb-2 text-sm opacity-70">상담 {filtered.length}개</p>
         <ul className="flex flex-col gap-2">
           {filtered.map((e) => {
             const q = e.question
@@ -198,8 +199,8 @@ export function BankTab() {
       )}
 
       {confirmDelete && (
-        <Modal title="이 문항을 삭제할까요?" onClose={() => setConfirmDelete(null)}>
-          <p className="font-readable mb-4">"{confirmDelete.title}" 문항을 삭제해요. 되돌릴 수 없어요.</p>
+        <Modal title="이 상담을 삭제할까요?" onClose={() => setConfirmDelete(null)}>
+          <p className="font-readable mb-4">"{confirmDelete.title}" 상담을 삭제해요. 되돌릴 수 없어요.</p>
           <div className="flex justify-end gap-2">
             <button type="button" className="pixel-btn pixel-btn-cream" onClick={() => setConfirmDelete(null)}>
               취소
@@ -210,7 +211,7 @@ export function BankTab() {
               onClick={() => {
                 setOverrides({ ...overrides, custom: overrides.custom.filter((c) => c.id !== confirmDelete.id) })
                 setConfirmDelete(null)
-                notify('문항을 삭제했어요.')
+                notify('상담을 삭제했어요.')
               }}
             >
               삭제
@@ -222,7 +223,7 @@ export function BankTab() {
       {confirmReset && (
         <Modal title="기본 문제은행으로 되돌릴까요?" onClose={() => setConfirmReset(false)}>
           <p className="font-readable mb-4">
-            수정한 문항 {Object.keys(overrides.edited).length}개, 추가한 문항 {overrides.custom.length}개, 숨긴 문항 {overrides.hidden.length}개가 모두 처음 상태로 돌아가요.
+            수정한 상담 {Object.keys(overrides.edited).length}개, 추가한 상담 {overrides.custom.length}개, 숨긴 상담 {overrides.hidden.length}개가 모두 처음 상태로 돌아가요.
             먼저 백업해 두기를 권해요.
           </p>
           <div className="flex justify-end gap-2">
@@ -235,7 +236,7 @@ export function BankTab() {
               onClick={() => {
                 setOverrides(EMPTY_OVERRIDES)
                 setConfirmReset(false)
-                notify('기본 문제은행 100문항으로 되돌렸어요.')
+                notify('기본 문제은행 50개 상담으로 되돌렸어요.')
               }}
             >
               되돌리기

@@ -38,7 +38,7 @@ export function BackupTab() {
       setOverrides(mergeOverrides(overrides, pending.questionOverrides))
     }
     setPending(null)
-    notify(mode === 'overwrite' ? '백업으로 덮어썼어요.' : '백업의 기록과 문항을 합쳤어요.')
+    notify(mode === 'overwrite' ? '백업으로 덮어썼어요.' : '백업의 기록과 상담을 합쳤어요.')
   }
 
   const customCount = overrides.custom.length
@@ -80,7 +80,7 @@ export function BackupTab() {
             <p>
               백업 날짜: {new Date(pending.exportedAt).toLocaleString('ko-KR')}
               <br />
-              기록 {pending.records.length}건, 추가 문항 {pending.questionOverrides.custom.length}개, 수정 문항 {Object.keys(pending.questionOverrides.edited).length}개
+              기록 {pending.records.length}건, 추가 상담 {pending.questionOverrides.custom.length}개, 수정 상담 {Object.keys(pending.questionOverrides.edited).length}개
             </p>
             <button type="button" className="pixel-btn pixel-btn-teal !justify-start text-left" onClick={() => apply('merge')}>
               ➕ 합치기: 지금 기록은 그대로 두고 백업 내용을 더해요. (설정은 바꾸지 않음)

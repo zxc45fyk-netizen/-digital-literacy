@@ -38,7 +38,7 @@ function Main() {
   const start = (name: string) => {
     const picked = pickQuestions(bank, settings.questionCount, settings.categories)
     if (!picked.length) {
-      notify('출제할 문항이 없어요. 선생님께 문제은행 설정을 여쭤보세요.', 'error')
+      notify('출제할 상담이 없어요. 선생님께 문제은행 설정을 여쭤보세요.', 'error')
       return
     }
     const session: SessionState = {
@@ -50,6 +50,7 @@ function Main() {
       hintCount: 0,
       startedAt: new Date().toISOString(),
       scenes: picked.map(() => SCENES[Math.floor(Math.random() * SCENES.length)]),
+      format: 'consult',
     }
     saveValue(KEYS.session, session)
     setSaved(session)

@@ -23,14 +23,19 @@ export function GameScreen({ session: initial, questionsById, onExit, onFinish }
   const [showSettings, setShowSettings] = useState(false)
   const [confirmExit, setConfirmExit] = useState(false)
   const [phase, setPhase] = useState<RoundPhase>('order')
-  /** 지금 손님에게 힌트를 보여 줬는지 (손님이 바뀌면 초기화) */
-  const [hintFor, setHintFor] = useState<number | null>(null)
-  const hintShown = hintFor === session.index
+  const [step, setStep] = useState(0)
+  /** 힌트를 본 상담 단계들 ("손님 순서:단계") */
+  const [hinted, setHinted] = useState<string[]>([])
+  const hintKey = `${session.index}:${step}`
+  const hintShown = hinted.includes(hintKey)
 
   const total = session.questionIds.length
   const question = questionsById.get(session.questionIds[session.index])
 
-  const complete = (log: AnswerLog) => {
+  const complete = (raw: AnswerLog) => {
+    // 단계별 힌트 사용 여부를 기록에 붙인다
+    const steps = raw.steps?.map((st, i) => ({ ...st, hintUsed: hinted.includes(`${session.index}:${i}`) || undefined }))
+    const log: AnswerLog = { ...raw, steps, hintUsed: hinted.some((k) => k.startsWith(`${session.index}:`)) }
     const answers = [...session.answers, log]
     const next: SessionState = { ...session, answers, index: session.index + 1 }
     if (next.index >= total) {
@@ -42,6 +47,8 @@ export function GameScreen({ session: initial, questionsById, onExit, onFinish }
         difficulty: session.difficulty,
         questionCount: total,
         score: answers.filter((a) => a.firstTryCorrect).length,
+        stepScore: answers.reduce((n, a) => n + (a.steps ?? []).filter((st) => st.firstTryCorrect).length, 0),
+        stepTotal: answers.reduce((n, a) => n + (a.steps?.length ?? 0), 0),
         hintCount: session.hintCount,
         answers,
       }
@@ -57,7 +64,7 @@ export function GameScreen({ session: initial, questionsById, onExit, onFinish }
 
   const showHint = () => {
     if (hintShown) return
-    setHintFor(session.index)
+    setHinted((h) => [...h, hintKey])
     setSession((s) => {
       const next = { ...s, hintCount: s.hintCount + 1 }
       saveValue(KEYS.session, next)
@@ -65,7 +72,10 @@ export function GameScreen({ session: initial, questionsById, onExit, onFinish }
     })
   }
 
-  const onPhaseChange = useCallback((p: RoundPhase) => setPhase(p), [])
+  const onPhaseChange = useCallback((p: RoundPhase, st: number) => {
+    setPhase(p)
+    setStep(st)
+  }, [])
 
   return (
     <div className="mx-auto flex min-h-full w-full max-w-6xl flex-col gap-3 p-3">
@@ -104,7 +114,7 @@ export function GameScreen({ session: initial, questionsById, onExit, onFinish }
             onClick={() =>
               complete({
                 questionId: session.questionIds[session.index],
-                questionTitle: '(삭제된 문항)',
+                questionTitle: '(삭제된 상담)',
                 category: 'sns',
                 firstTryCorrect: false,
                 attempts: [],

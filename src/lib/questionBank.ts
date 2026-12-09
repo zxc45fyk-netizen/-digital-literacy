@@ -3,6 +3,7 @@ import type { CategoryId, Question, QuestionOverrides } from '../types'
 import { CATEGORY_IDS } from '../types'
 import { CUSTOMER_MAP } from '../data/customers'
 import { DRINK_MAP } from '../data/drinks'
+import { STEP_COUNT, STEP_LABELS } from '../data/questions/builder'
 
 export interface BankEntry {
   question: Question
@@ -14,9 +15,18 @@ export function listBank(builtin: Question[], o: QuestionOverrides): BankEntry[]
   const hidden = new Set(o.hidden)
   const entries: BankEntry[] = builtin.map((q) => {
     const edited = o.edited[q.id]
-    return { question: edited ?? q, status: edited ? 'edited' : 'builtin', hidden: hidden.has(q.id) }
+    return {
+      question: edited ?? q,
+      status: edited ? 'edited' : 'builtin',
+      hidden: hidden.has(q.id),
+    }
   })
-  for (const q of o.custom) entries.push({ question: { ...q, source: 'custom' }, status: 'custom', hidden: false })
+  for (const q of o.custom)
+    entries.push({
+      question: { ...q, source: 'custom' },
+      status: 'custom',
+      hidden: false,
+    })
   return entries
 }
 
@@ -75,6 +85,23 @@ export function validateQuestion(q: Question): ValidationIssue[] {
   }
   checkChoices(q.low?.choices, 2, '하 난이도')
   checkChoices(q.mid?.choices, 3, '중 난이도')
+
+  // 상담 1~4단계: 선택지 3개는 [정답, 헷갈리는 오답, 분명한 오답] 순서로 고정
+  if (!Array.isArray(q.steps) || q.steps.length !== STEP_COUNT - 1) {
+    err(`상담 단계는 ${STEP_COUNT - 1}개(1~4단계)여야 해요.`)
+  } else {
+    q.steps.forEach((s, i) => {
+      const label = `${i + 1}단계(${STEP_LABELS[i]})`
+      if (!s.prompt?.trim()) err(`${label} 사장님 생각을 묻는 문장을 입력해 주세요.`)
+      if (!s.reply?.trim()) err(`${label} 손님 대답을 입력해 주세요.`)
+      if (!s.point?.trim()) err(`${label} 상담 노트를 입력해 주세요.`)
+      if (!s.hint?.trim()) err(`${label} 힌트를 입력해 주세요.`)
+      checkChoices(s.choices, 3, label)
+      if (Array.isArray(s.choices) && s.choices.length === 3 && !(s.choices[0].correct && !s.choices[1].correct && !s.choices[2].correct)) {
+        err(`${label} 첫 번째 선택지만 정답이어야 해요.`)
+      }
+    })
+  }
 
   const keys = (q.high?.acceptedKeywords ?? []).filter((k) => k.trim())
   if (keys.length === 0) err('주관식 인정 키워드를 1개 이상 입력해 주세요.')

@@ -7,7 +7,12 @@ import type {
   SessionState,
   Settings,
 } from '../types'
+import type { Question } from '../types'
 import { CATEGORY_IDS } from '../types'
+import { defaultSteps } from '../data/questions/builder'
+
+/** 상담 1~4단계 수 (5단계 최종 조언은 따로) */
+const CONSULT_STEPS = 4
 
 export const SCHEMA_VERSION = 1 as const
 
@@ -19,9 +24,13 @@ export const KEYS = {
   overrides: 'sb:questionOverrides',
 } as const
 
+/** 한 번에 맞이할 손님 수 범위 (손님 한 명 = 5단계 상담) */
+export const MIN_GUESTS = 1
+export const MAX_GUESTS = 10
+
 export const DEFAULT_SETTINGS: Settings = {
   difficulty: 'low',
-  questionCount: 5,
+  questionCount: 3,
   categories: [...CATEGORY_IDS],
   skipBrewing: false,
 }
@@ -100,13 +109,13 @@ export function loadSettings(): Settings {
 
 export function sanitizeSettings(s: Partial<Settings>): Settings {
   const difficulty = s.difficulty === 'mid' || s.difficulty === 'high' ? s.difficulty : 'low'
-  const count = Number.isFinite(s.questionCount) ? Math.round(s.questionCount as number) : 5
+  const count = Number.isFinite(s.questionCount) ? Math.round(s.questionCount as number) : DEFAULT_SETTINGS.questionCount
   const categories = Array.isArray(s.categories)
     ? CATEGORY_IDS.filter((c) => s.categories!.includes(c))
     : [...CATEGORY_IDS]
   return {
     difficulty,
-    questionCount: Math.min(20, Math.max(3, count)),
+    questionCount: Math.min(MAX_GUESTS, Math.max(MIN_GUESTS, count)),
     categories: categories.length ? categories : [...CATEGORY_IDS],
     skipBrewing: s.skipBrewing === true,
   }
@@ -122,17 +131,37 @@ export function loadRecords(): PlayRecord[] {
 }
 
 export function loadOverrides(): QuestionOverrides {
-  const o = loadValue<Partial<QuestionOverrides>>(KEYS.overrides, {})
-  return {
-    edited: o.edited && typeof o.edited === 'object' ? o.edited : {},
-    hidden: Array.isArray(o.hidden) ? o.hidden : [],
-    custom: Array.isArray(o.custom) ? o.custom : [],
+  return sanitizeOverrides(loadValue<Partial<QuestionOverrides>>(KEYS.overrides, {}))
+}
+
+/**
+ * 문제은행 변경분 정리. 5단계 상담 이전에 저장한 변경분을 안전하게 바꾼다.
+ * - 단계(steps)가 없는 기본 문항 수정본은 내용이 바뀐 옛 문항이므로 버린다.
+ * - 단계가 없는 교사 추가 문항은 기본 1~4단계를 채워 계속 쓸 수 있게 한다.
+ */
+export function sanitizeOverrides(o: Partial<QuestionOverrides>): QuestionOverrides {
+  const edited: QuestionOverrides['edited'] = {}
+  if (o.edited && typeof o.edited === 'object') {
+    for (const [id, q] of Object.entries(o.edited)) if (hasSteps(q)) edited[id] = q
   }
+  return {
+    edited,
+    hidden: Array.isArray(o.hidden) ? o.hidden : [],
+    custom: Array.isArray(o.custom)
+      ? o.custom.filter((q) => q && typeof q === 'object').map((q) => (hasSteps(q) ? q : { ...(q as Question), steps: defaultSteps() }))
+      : [],
+  }
+}
+
+function hasSteps(q: Question | undefined): q is Question {
+  return !!q && Array.isArray(q.steps) && q.steps.length === CONSULT_STEPS
 }
 
 export function loadSession(): SessionState | null {
   const s = loadValue<SessionState | null>(KEYS.session, null)
   if (!s || !Array.isArray(s.questionIds) || typeof s.index !== 'number') return null
+  // 문항 번호 체계가 바뀌기 전(한 문제 한 답 형식)의 세션은 이어하지 않는다
+  if (s.format !== 'consult') return null
   return s
 }
 
@@ -162,7 +191,7 @@ export function parseBackup(text: string): BackupFile | null {
     if (!Array.isArray(b.records) || !b.questionOverrides || !b.settings) return null
     const o = b.questionOverrides
     if (typeof o.edited !== 'object' || !Array.isArray(o.hidden) || !Array.isArray(o.custom)) return null
-    return b as BackupFile
+    return { ...(b as BackupFile), questionOverrides: sanitizeOverrides(o) }
   } catch {
     return null
   }

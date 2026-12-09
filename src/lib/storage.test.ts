@@ -9,6 +9,7 @@ import {
   mergeOverrides,
   mergeRecords,
   parseBackup,
+  sanitizeOverrides,
   sanitizeSettings,
 } from './storage'
 
@@ -27,9 +28,10 @@ function rec(id: string, startedAt: string): PlayRecord {
 }
 
 describe('sanitizeSettings', () => {
-  it('문항 수를 3~20으로 맞춘다', () => {
-    expect(sanitizeSettings({ questionCount: 1 }).questionCount).toBe(3)
-    expect(sanitizeSettings({ questionCount: 99 }).questionCount).toBe(20)
+  it('손님 수를 1~10으로 맞추고 기본값은 3명', () => {
+    expect(sanitizeSettings({}).questionCount).toBe(3)
+    expect(sanitizeSettings({ questionCount: 0 }).questionCount).toBe(1)
+    expect(sanitizeSettings({ questionCount: 99 }).questionCount).toBe(10)
   })
 
   it('미니게임 건너뛰기는 true일 때만 켜진다', () => {
@@ -74,5 +76,30 @@ describe('백업', () => {
     expect(m.hidden).toEqual(['SNS-002', 'SNS-003'])
     expect(m.custom).toHaveLength(1)
     expect(m.custom[0].title).toBe('새 제목')
+  })
+})
+
+describe('sanitizeOverrides (5단계 상담으로 바뀌기 전 변경분 정리)', () => {
+  it('단계가 없는 예전 수정본은 버리고, 추가 상담에는 기본 단계를 채운다', () => {
+    const q = BUILTIN_QUESTIONS[0]
+    const { steps: _drop, ...old } = q
+    void _drop
+    const o = sanitizeOverrides({
+      edited: { [q.id]: old as never, 'SNS-002': BUILTIN_QUESTIONS[1] },
+      hidden: ['SNS-003'],
+      custom: [{ ...old, id: 'CUS-001' } as never, 'x' as never],
+    })
+    expect(Object.keys(o.edited)).toEqual(['SNS-002'])
+    expect(o.hidden).toEqual(['SNS-003'])
+    expect(o.custom).toHaveLength(1)
+    expect(o.custom[0].steps).toHaveLength(4)
+  })
+
+  it('백업을 불러올 때도 정리한다', () => {
+    const q = BUILTIN_QUESTIONS[0]
+    const { steps: _drop, ...old } = q
+    void _drop
+    const b = makeBackup(DEFAULT_SETTINGS, defaultA11y(), [], { edited: { [q.id]: old as never }, hidden: [], custom: [] })
+    expect(Object.keys(parseBackup(JSON.stringify(b))!.questionOverrides.edited)).toEqual([])
   })
 })

@@ -1,7 +1,7 @@
 import type { CategoryId, Difficulty } from '../../types'
 import { CATEGORY_IDS, CATEGORY_LABELS, DIFFICULTY_LABELS } from '../../types'
 import { useApp } from '../../context/AppContext'
-import { DEFAULT_SETTINGS, defaultA11y } from '../../lib/storage'
+import { DEFAULT_SETTINGS, MAX_GUESTS, MIN_GUESTS, defaultA11y } from '../../lib/storage'
 import { A11ySettingsForm } from '../../components/ui/A11yPanel'
 import { Toggle } from '../../components/ui/Toggle'
 import { Card } from './TeacherDashboard'
@@ -57,50 +57,50 @@ export function SettingsTab() {
         <p className="mt-2 text-sm opacity-75">바꾼 난이도는 다음에 시작하는 게임부터 적용돼요. (이어하기 중인 게임은 그대로)</p>
       </Card>
 
-      <Card title="1회 게임당 출제 문항 수">
+      <Card title="1회 게임당 손님 수">
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
             className="pixel-btn pixel-btn-cream"
-            onClick={() => setSettings({ ...settings, questionCount: Math.max(3, settings.questionCount - 1) })}
-            aria-label="한 문항 줄이기"
+            onClick={() => setSettings({ ...settings, questionCount: Math.max(MIN_GUESTS, settings.questionCount - 1) })}
+            aria-label="손님 한 명 줄이기"
           >
             −
           </button>
           <input
             type="number"
-            min={3}
-            max={20}
+            min={MIN_GUESTS}
+            max={MAX_GUESTS}
             value={settings.questionCount}
             onChange={(e) => {
               const n = Number(e.target.value)
-              if (Number.isFinite(n)) setSettings({ ...settings, questionCount: Math.min(20, Math.max(3, Math.round(n))) })
+              if (Number.isFinite(n)) setSettings({ ...settings, questionCount: Math.min(MAX_GUESTS, Math.max(MIN_GUESTS, Math.round(n))) })
             }}
             className="h-12 w-20 rounded-md border-3 border-cafe-ink text-center text-xl"
-            aria-label="출제 문항 수"
+            aria-label="손님 수"
           />
           <button
             type="button"
             className="pixel-btn pixel-btn-cream"
-            onClick={() => setSettings({ ...settings, questionCount: Math.min(20, settings.questionCount + 1) })}
-            aria-label="한 문항 늘리기"
+            onClick={() => setSettings({ ...settings, questionCount: Math.min(MAX_GUESTS, settings.questionCount + 1) })}
+            aria-label="손님 한 명 늘리기"
           >
             +
           </button>
-          <span>문항 (3~20, 권장 5~10)</span>
+          <span>명 (1~10, 권장 2~4) · 손님 한 명당 5단계 상담</span>
           <input
             type="range"
-            min={3}
-            max={20}
+            min={MIN_GUESTS}
+            max={MAX_GUESTS}
             value={settings.questionCount}
             onChange={(e) => setSettings({ ...settings, questionCount: Number(e.target.value) })}
             className="w-48"
-            aria-label="출제 문항 수 슬라이더"
+            aria-label="손님 수 슬라이더"
           />
         </div>
         {available < settings.questionCount && (
           <p className="mt-2 text-sm text-[#a33a4a]">
-            지금 출제할 수 있는 문항이 {available}개라서, 게임에서는 {available}문항만 나와요.
+            지금 출제할 수 있는 상담이 {available}개라서, 게임에서는 손님이 {available}명만 와요.
           </p>
         )}
       </Card>
@@ -113,12 +113,12 @@ export function SettingsTab() {
               <label key={c} className="flex cursor-pointer items-center gap-3 rounded-md border-2 border-[#cbb9a6] bg-[#faf6ef] p-2">
                 <input type="checkbox" className="h-5 w-5" checked={settings.categories.includes(c)} onChange={() => toggleCategory(c)} />
                 <span className="flex-1">{CATEGORY_LABELS[c]}</span>
-                <span className="text-sm opacity-70">{n}문항</span>
+                <span className="text-sm opacity-70">상담 {n}개</span>
               </label>
             )
           })}
         </div>
-        <p className="mt-2 text-sm opacity-75">켜진 카테고리에서 중복 없이 무작위로 출제돼요. 지금 출제 가능: {available}문항</p>
+        <p className="mt-2 text-sm opacity-75">켜진 카테고리에서 중복 없이 무작위로 출제돼요. 지금 출제 가능한 상담: {available}개</p>
       </Card>
 
       <Card title="음료 만들기 미니게임">

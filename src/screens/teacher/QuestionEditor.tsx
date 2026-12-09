@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { Choice, Question } from '../../types'
+import type { Choice, ConsultStep, Question } from '../../types'
 import { CATEGORY_IDS, CATEGORY_LABELS } from '../../types'
 import { CUSTOMERS } from '../../data/customers'
 import { DRINKS } from '../../data/drinks'
-import { DEFAULT_GUIDE_TEXT, makeOrderLine } from '../../data/questions/builder'
+import { DEFAULT_GUIDE_TEXT, STEP_LABELS, STEP_PROMPTS, makeOrderLine } from '../../data/questions/builder'
 import { MATCH_REASON_LABELS, matchAnswer } from '../../lib/answerMatcher'
 import { hasErrors, validateQuestion } from '../../lib/questionBank'
 import { Modal } from '../../components/ui/Modal'
@@ -29,7 +29,7 @@ export function QuestionEditor({ initial, isNew, onSave, onCancel }: Props) {
   const testResult = testInput.trim() ? matchAnswer(testInput, q.high.acceptedKeywords, q.high.rejectKeywords) : null
 
   return (
-    <Modal title={isNew ? '＋ 새 문항 추가' : `✏ 문항 수정 (${q.id})`} onClose={onCancel} wide>
+    <Modal title={isNew ? '＋ 새 상담 추가' : `✏ 상담 수정 (${q.id})`} onClose={onCancel} wide>
       <form
         className="font-readable flex flex-col gap-4"
         onSubmit={(e) => {
@@ -88,13 +88,22 @@ export function QuestionEditor({ initial, isNew, onSave, onCancel }: Props) {
           </Field>
         </Section>
 
-        <Section title="고민 이야기와 질문">
-          <Field label="고민 이야기 (2~4문장)">
+        <Section title="처음 고민 한마디">
+          <Field label="손님의 첫 고민 (자세한 내용은 1단계 대답에서 나와요)">
             <textarea className={inputCls} rows={3} value={q.story} onChange={(e) => set('story', e.target.value)} />
           </Field>
-          <Field label="쉬운 말 고민 이야기">
+          <Field label="쉬운 말 첫 고민">
             <textarea className={inputCls} rows={2} value={q.easyStory} onChange={(e) => set('easyStory', e.target.value)} />
           </Field>
+        </Section>
+
+        {q.steps.map((st, i) => (
+          <Section key={i} title={`${i + 1}단계 · ${STEP_LABELS[i]}`}>
+            <StepEditor step={st} index={i} onChange={(next) => set('steps', q.steps.map((x, j) => (j === i ? next : x)))} />
+          </Section>
+        ))}
+
+        <Section title={`5단계 · ${STEP_LABELS[4]} (마지막 조언)`}>
           <div className="grid gap-3 md:grid-cols-2">
             <Field label="상담 질문">
               <input className={inputCls} value={q.question} onChange={(e) => set('question', e.target.value)} />
@@ -105,14 +114,14 @@ export function QuestionEditor({ initial, isNew, onSave, onCancel }: Props) {
           </div>
         </Section>
 
-        <Section title="하 난이도 (2지선다)">
+        <Section title="5단계 하 난이도 (2지선다)">
           <ChoicesEditor choices={q.low.choices} onChange={(c) => set('low', { choices: c as [Choice, Choice] })} name="low" />
         </Section>
-        <Section title="중 난이도 (3지선다: 정답 1 + 헷갈리는 오답 1 + 분명한 오답 1)">
+        <Section title="5단계 중 난이도 (3지선다: 정답 1 + 헷갈리는 오답 1 + 분명한 오답 1)">
           <ChoicesEditor choices={q.mid.choices} onChange={(c) => set('mid', { choices: c as [Choice, Choice, Choice] })} name="mid" />
         </Section>
 
-        <Section title="상 난이도 (주관식)">
+        <Section title="5단계 상 난이도 (주관식)">
           <Field label="주관식 질문">
             <input className={inputCls} value={q.high.prompt} onChange={(e) => set('high', { ...q.high, prompt: e.target.value })} />
           </Field>
@@ -153,13 +162,13 @@ export function QuestionEditor({ initial, isNew, onSave, onCancel }: Props) {
         </Section>
 
         <Section title="도움말과 피드백">
-          <Field label="힌트 (정답을 떠올릴 수 있는 단서)">
+          <Field label="5단계 힌트 (정답을 떠올릴 수 있는 단서)">
             <input className={inputCls} value={q.hint} onChange={(e) => set('hint', e.target.value)} />
           </Field>
           <Field label="정답 피드백 (손님의 감사 인사 + 대처법. {name}은 학생 이름으로 바뀌어요)">
             <textarea className={inputCls} rows={2} value={q.correctFeedback} onChange={(e) => set('correctFeedback', e.target.value)} />
           </Field>
-          <Field label="오늘의 보안 레시피 (핵심 한 줄)">
+          <Field label="상담 노트 마지막 줄 (핵심 한 줄)">
             <input className={inputCls} value={q.tip} onChange={(e) => set('tip', e.target.value)} />
           </Field>
         </Section>
@@ -208,41 +217,73 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-function ChoicesEditor({ choices, onChange, name }: { choices: Choice[]; onChange: (c: Choice[]) => void; name: string }) {
+const FIXED_LABELS = ['정답', '헷갈리는 오답', '분명한 오답']
+
+/** 1~4단계 한 단계 편집: 질문 문장, 선택지 3개(순서 고정), 손님 대답, 상담 노트, 힌트 */
+function StepEditor({ step, index, onChange }: { step: ConsultStep; index: number; onChange: (s: ConsultStep) => void }) {
+  const set = <K extends keyof ConsultStep>(k: K, v: ConsultStep[K]) => onChange({ ...step, [k]: v })
+  return (
+    <>
+      <Field label="학생에게 보이는 질문">
+        <input className={inputCls} value={step.prompt} placeholder={STEP_PROMPTS[index]} onChange={(e) => set('prompt', e.target.value)} />
+      </Field>
+      <p className="text-sm opacity-80">하 난이도는 '정답'과 '분명한 오답' 2개만, 중·상 난이도는 3개 모두 나와요. 표시 순서는 게임에서 섞여요.</p>
+      <ChoicesEditor choices={step.choices} onChange={(c) => set('choices', c as ConsultStep['choices'])} name={`step${index}`} fixed />
+      <Field label="손님 대답 (정답을 고르면 손님이 이렇게 답해요. {name}은 학생 이름)">
+        <textarea className={inputCls} rows={2} value={step.reply} onChange={(e) => set('reply', e.target.value)} />
+      </Field>
+      <div className="grid gap-3 md:grid-cols-2">
+        <Field label="상담 노트 (이 단계에서 알게 된 한 줄)">
+          <input className={inputCls} value={step.point} onChange={(e) => set('point', e.target.value)} />
+        </Field>
+        <Field label="힌트">
+          <input className={inputCls} value={step.hint} onChange={(e) => set('hint', e.target.value)} />
+        </Field>
+      </div>
+    </>
+  )
+}
+
+function ChoicesEditor({ choices, onChange, name, fixed }: { choices: Choice[]; onChange: (c: Choice[]) => void; name: string; fixed?: boolean }) {
   const update = (i: number, patch: Partial<Choice>) => onChange(choices.map((c, j) => (j === i ? { ...c, ...patch } : c)))
+  // 화면 읽기 프로그램용 이름 (예: '중 난이도 2번', '3단계 헷갈리는 오답')
+  const prefix = name === 'low' ? '하 난이도' : name === 'mid' ? '중 난이도' : `${Number(name.replace('step', '')) + 1}단계`
+  const itemName = (i: number) => (fixed ? `${prefix} ${FIXED_LABELS[i]}` : `${prefix} ${i + 1}번`)
   return (
     <div className="flex flex-col gap-3">
       {choices.map((c, i) => (
         <div key={i} className={`rounded-md border-2 p-2 ${c.correct ? 'border-[#9cc8a4] bg-[#eef8f0]' : 'border-[#e0d2c0] bg-[#fbf7f1]'}`}>
           <div className="mb-2 flex flex-wrap items-center gap-3">
-            <b>{i + 1}번 선택지</b>
-            <label className="flex items-center gap-1">
-              <input
-                type="radio"
-                name={`${name}-correct`}
-                checked={c.correct}
-                onChange={() => onChange(choices.map((x, j) => ({ ...x, correct: j === i })))}
-                className="h-5 w-5"
-              />
-              정답
-            </label>
+            <b>{fixed ? `${i === 0 ? '⭕' : '✕'} ${FIXED_LABELS[i]}` : `${i + 1}번 선택지`}</b>
+            {!fixed && (
+              <label className="flex items-center gap-1">
+                <input
+                  type="radio"
+                  name={`${name}-correct`}
+                  checked={c.correct}
+                  onChange={() => onChange(choices.map((x, j) => ({ ...x, correct: j === i })))}
+                  className="h-5 w-5"
+                />
+                정답
+              </label>
+            )}
           </div>
           <div className="grid gap-2 md:grid-cols-2">
-            <input className={inputCls} value={c.text} placeholder="선택지 문장" onChange={(e) => update(i, { text: e.target.value })} aria-label={`${i + 1}번 선택지 문장`} />
+            <input className={inputCls} value={c.text} placeholder="선택지 문장" onChange={(e) => update(i, { text: e.target.value })} aria-label={`${itemName(i)} 선택지 문장`} />
             <input
               className={inputCls}
               value={c.easyText ?? ''}
               placeholder="쉬운 말 문장 (선택)"
               onChange={(e) => update(i, { easyText: e.target.value || undefined })}
-              aria-label={`${i + 1}번 쉬운 말 문장`}
+              aria-label={`${itemName(i)} 쉬운 말 문장`}
             />
           </div>
           <input
             className={`${inputCls} mt-2`}
             value={c.explanation}
-            placeholder={c.correct ? '정답 설명 (핵심 대처법)' : '왜 위험한지 다정하게 설명'}
+            placeholder={c.correct ? (fixed ? '정답 설명 (상담 노트와 같아도 돼요)' : '정답 설명 (핵심 대처법)') : '왜 아닌지 다정하게 설명'}
             onChange={(e) => update(i, { explanation: e.target.value })}
-            aria-label={`${i + 1}번 설명`}
+            aria-label={`${itemName(i)} 설명`}
           />
         </div>
       ))}

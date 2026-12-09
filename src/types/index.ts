@@ -23,9 +23,9 @@ export const CATEGORY_PREFIX: Record<CategoryId, string> = {
 }
 
 export const DIFFICULTY_LABELS: Record<Difficulty, string> = {
-  low: '하 (2지선다)',
-  mid: '중 (3지선다)',
-  high: '상 (주관식)',
+  low: '하 (선택지 2개)',
+  mid: '중 (선택지 3개)',
+  high: '상 (선택지 3개 + 마지막 조언은 주관식)',
 }
 
 export interface Choice {
@@ -44,6 +44,23 @@ export interface HighLevel {
   guideText?: string
 }
 
+/**
+ * 상담 1~4단계 하나. 사장님이 질문을 고르거나 문제를 짚으면 손님이 대답하며 상황이 드러난다.
+ * choices 순서는 고정: [0] 정답, [1] 헷갈리는 오답, [2] 분명한 오답 (화면에서는 섞어서 보여 준다).
+ * 하 난이도는 [0]과 [2] 두 개만, 중·상 난이도는 세 개 모두 보여 준다.
+ */
+export interface ConsultStep {
+  /** 사장님이 생각할 질문 (예: "먼저 무엇을 물어볼까요?") */
+  prompt: string
+  choices: [Choice, Choice, Choice]
+  /** 정답을 고른 뒤 손님의 대답 */
+  reply: string
+  /** 이 단계에서 배운 점 한 줄 (상담 노트에 쌓인다) */
+  point: string
+  hint: string
+}
+
+/** 상담 하나 = 손님 한 명의 한 가지 고민. 1~4단계(steps)로 상황을 짚고 5단계(question, low/mid/high)에서 최종 조언을 한다. */
 export interface Question {
   id: string
   category: CategoryId
@@ -53,6 +70,9 @@ export interface Question {
   orderLine: string
   story: string
   easyStory: string
+  /** 1~4단계: 상황 듣기 → 지금 상태 확인 → 문제점 찾기 → 위험 알아보기 */
+  steps: ConsultStep[]
+  /** 5단계 최종 조언 질문 */
   question: string
   easyQuestion: string
   low: { choices: [Choice, Choice] }
@@ -129,6 +149,7 @@ export interface Customer {
 // ---------- 설정 ----------
 export interface Settings {
   difficulty: Difficulty
+  /** 한 번에 맞이할 손님(상담) 수 */
   questionCount: number
   categories: CategoryId[]
   /** 음료 제조 미니게임 건너뛰기 (교사 설정) */
@@ -153,6 +174,14 @@ export interface A11ySettings {
 }
 
 // ---------- 기록 ----------
+/** 상담 단계 하나의 기록 */
+export interface StepLog {
+  firstTryCorrect: boolean
+  /** 고른 선택지 또는 입력한 답을 순서대로 */
+  attempts: string[]
+  hintUsed?: boolean
+}
+
 export interface AnswerLog {
   questionId: string
   questionTitle: string
@@ -165,6 +194,8 @@ export interface AnswerLog {
   brewSkipped?: boolean
   revealed?: boolean
   tip: string
+  /** 1~5단계 기록 (5단계가 최종 조언). firstTryCorrect·attempts는 5단계와 같다. */
+  steps?: StepLog[]
 }
 
 export interface PlayRecord {
@@ -173,8 +204,13 @@ export interface PlayRecord {
   startedAt: string
   finishedAt: string
   difficulty: Difficulty
+  /** 맞이한 손님(상담) 수 */
   questionCount: number
+  /** 최종 조언을 첫 시도에 맞힌 상담 수 */
   score: number
+  /** 첫 시도에 맞힌 단계 수 / 전체 단계 수 */
+  stepScore?: number
+  stepTotal?: number
   hintCount: number
   answers: AnswerLog[]
 }
@@ -190,6 +226,8 @@ export interface SessionState {
   hintCount: number
   startedAt: string
   scenes: SceneKind[]
+  /** 5단계 상담 형식 세션 표시 (이 표시가 없는 예전 세션은 이어하지 않는다) */
+  format?: 'consult'
 }
 
 export interface QuestionOverrides {

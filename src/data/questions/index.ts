@@ -8,8 +8,8 @@ import { SNS_RAW } from './sns'
 
 export const BUILTIN_QUESTIONS: Question[] = [
   ...buildCategory('sns', SNS_RAW, 0),
-  ...buildCategory('account', ACCOUNT_RAW, 20),
-  ...buildCategory('phishing', PHISHING_RAW, 40),
-  ...buildCategory('fraud', FRAUD_RAW, 60),
-  ...buildCategory('etiquette', ETIQUETTE_RAW, 80),
+  ...buildCategory('account', ACCOUNT_RAW, 10),
+  ...buildCategory('phishing', PHISHING_RAW, 20),
+  ...buildCategory('fraud', FRAUD_RAW, 30),
+  ...buildCategory('etiquette', ETIQUETTE_RAW, 40),
 ]

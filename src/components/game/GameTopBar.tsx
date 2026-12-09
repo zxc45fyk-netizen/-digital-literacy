@@ -65,7 +65,7 @@ export function GameTopBar({ studentName, index, total, hintAvailable, hintShown
           tone="rose"
           onClick={() => {
             if (hintAvailable) onHint()
-            else notify('힌트는 상담 문제가 나오면 볼 수 있어요.')
+            else notify('힌트는 사장님이 질문을 고를 때 볼 수 있어요.')
           }}
         />
         {isAudioSupported() && (

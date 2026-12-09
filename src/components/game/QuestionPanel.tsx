@@ -5,9 +5,10 @@ import { useAutoRead } from '../../hooks/useSpeech'
 import { matchAnswer } from '../../lib/answerMatcher'
 import { seededRng, shuffle } from '../../lib/shuffle'
 import { playSfx } from '../../lib/sound'
-import { DEFAULT_GUIDE_TEXT } from '../../data/questions/builder'
+import { DEFAULT_GUIDE_TEXT, STEP_LABELS } from '../../data/questions/builder'
 import { RichText } from '../ui/RichText'
 import { SpeakButton } from '../ui/SpeakButton'
+import { stepChoices } from '../../lib/consult'
 import { ChoiceCards } from './ChoiceCards'
 import { ShortAnswer } from './ShortAnswer'
 
@@ -20,6 +21,8 @@ export interface SolveResult {
 
 interface Props {
   question: Question
+  /** 상담 단계 0~4 (0~3: 선택지 단계, 4: 최종 조언) */
+  step: number
   difficulty: Difficulty
   seed: string
   hintShown: boolean
@@ -31,21 +34,28 @@ interface Props {
 export const AUTO_HINT_AFTER = 3
 export const REVEAL_AFTER = 5
 
-/** 상담 문제: 하(2지) / 중(3지) 선택지 카드, 상(주관식) 입력. 힌트는 상단 바의 [🔍 힌트 보기] */
-export function QuestionPanel({ question, difficulty, seed, hintShown, onHint, onWrong, onSolved }: Props) {
+/**
+ * 상담 단계 하나.
+ * - 1~4단계: 사장님이 할 질문이나 판단을 선택지 카드로 고른다.
+ * - 5단계(최종 조언): 하(2지) / 중(3지) 선택지 카드, 상(주관식) 입력.
+ * 힌트는 상단 바의 [🔍 힌트 보기]
+ */
+export function QuestionPanel({ question, step, difficulty, seed, hintShown, onHint, onWrong, onSolved }: Props) {
   const { a11y } = useApp()
   const [attempts, setAttempts] = useState<string[]>([])
   const [wrongIdx, setWrongIdx] = useState<number[]>([])
   const [feedback, setFeedback] = useState<string | null>(null)
 
-  const qText = a11y.easyMode ? question.easyQuestion : question.question
+  const final = step >= question.steps.length
+  const freeText = final && difficulty === 'high'
+  const qText = final ? (a11y.easyMode ? question.easyQuestion : question.question) : question.steps[step].prompt
   const guideText = question.high.guideText?.trim() || DEFAULT_GUIDE_TEXT
   const choices = useMemo<Choice[]>(() => {
-    const list = difficulty === 'low' ? question.low.choices : question.mid.choices
-    return shuffle(list, seededRng(seed + question.id))
-  }, [difficulty, question, seed])
+    const list = final ? (difficulty === 'low' ? question.low.choices : question.mid.choices) : stepChoices(question, step, difficulty)
+    return shuffle(list, seededRng(`${seed}${question.id}#${step}`))
+  }, [difficulty, question, seed, step, final])
   useAutoRead(
-    difficulty === 'high'
+    freeText
       ? `${qText} ${question.high.prompt}`
       : `${qText} ${choices.map((c, i) => `${i + 1}번, ${c.easyText && a11y.easyMode ? c.easyText : c.text}`).join('. ')}`,
   )
@@ -56,7 +66,7 @@ export function QuestionPanel({ question, difficulty, seed, hintShown, onHint, o
     setFeedback(message)
     playSfx('soft')
     onWrong()
-    if (difficulty === 'high' && next.length >= AUTO_HINT_AFTER && !hintShown) onHint()
+    if (freeText && next.length >= AUTO_HINT_AFTER && !hintShown) onHint()
   }
 
   const solved = (r: SolveResult) => {
@@ -101,10 +111,12 @@ export function QuestionPanel({ question, difficulty, seed, hintShown, onHint, o
   }
 
   return (
-    <section className="pixel-panel p-4" aria-label="상담 문제">
+    <section className="pixel-panel p-4" aria-label={`상담 ${step + 1}단계: ${STEP_LABELS[step]}`}>
       <div className="flex items-start gap-3">
         <p className="flex-1 text-[1.2rem] leading-relaxed">
-          <span className="name-tag mr-2 !px-2 text-sm">질문</span>
+          <span className="name-tag mr-2 !px-2 text-sm">
+            {step + 1}단계 · {STEP_LABELS[step]}
+          </span>
           <RichText text={qText} />
         </p>
         <SpeakButton text={qText} label="질문 읽어주기" />
@@ -125,7 +137,7 @@ export function QuestionPanel({ question, difficulty, seed, hintShown, onHint, o
       )}
 
       <div className="mt-4">
-        {difficulty !== 'high' ? (
+        {!freeText ? (
           <ChoiceCards choices={choices} wrongIdx={wrongIdx} onPick={pickChoice} />
         ) : (
           <ShortAnswer

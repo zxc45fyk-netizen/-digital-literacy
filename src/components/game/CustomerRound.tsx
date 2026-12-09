@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { AnswerLog, Difficulty, Expression, IngredientId, Question, SceneKind } from '../../types'
+import { STEP_LABELS } from '../../data/questions/builder'
 import { useApp } from '../../context/AppContext'
 import { getCustomer } from '../../data/customers'
 import { INGREDIENT_MAP, getDrink, isIced } from '../../data/drinks'
@@ -15,10 +16,12 @@ import { DialogueBox } from '../ui/DialogueBox'
 import { RichText } from '../ui/RichText'
 import { SpeakButton } from '../ui/SpeakButton'
 import { QuestionPanel } from './QuestionPanel'
+import { StepProgress } from './StepProgress'
 import { poseFor } from './pose'
 import type { SolveResult } from './QuestionPanel'
 
-export type RoundPhase = 'order' | 'brew' | 'served' | 'story' | 'question' | 'right' | 'leaving'
+/** reply: 상담 1~4단계 정답 뒤 손님이 대답하는 장면 */
+export type RoundPhase = 'order' | 'brew' | 'served' | 'story' | 'question' | 'reply' | 'right' | 'leaving'
 
 interface Props {
   question: Question
@@ -32,18 +35,28 @@ interface Props {
   /** 힌트 상태는 상단 바와 함께 쓰므로 GameScreen이 들고 있다 */
   hintShown: boolean
   onHint: () => void
-  onPhaseChange: (phase: RoundPhase) => void
+  /** 장면과 상담 단계(0~4)가 바뀔 때 (힌트는 단계마다 따로) */
+  onPhaseChange: (phase: RoundPhase, step: number) => void
   onComplete: (log: AnswerLog) => void
 }
 
+/** 상담 단계 진행 표시줄 높이(px) */
+const PROGRESS_H = 48
+
 /** 장면 아래 패널이 차지할 높이(px): 장면이 화면을 넘지 않게 한다 (상단 바 포함) */
-function reserveFor(phase: RoundPhase, difficulty: Difficulty): number {
+function reserveFor(phase: RoundPhase, difficulty: Difficulty, step: number, steps: number): number {
   if (phase === 'brew') return 500
-  if (phase === 'question') return difficulty === 'high' ? 560 : difficulty === 'mid' ? 440 : 420
+  if (phase === 'question') {
+    const final = step >= steps
+    if (final && difficulty === 'high') return 560 + PROGRESS_H
+    return (difficulty === 'low' ? 440 : 460) + PROGRESS_H
+  }
+  if (phase === 'reply') return 400 + PROGRESS_H
+  if (phase === 'right') return 610
   return 370
 }
 
-/** 손님 한 명: 주문 → 음료 제조 → 고민 → 상담 → 감사 인사 → 퇴장 */
+/** 손님 한 명: 주문 → 음료 제조 → 고민 → 5단계 상담(질문 → 대답 반복, 마지막은 해결 방법) → 감사 인사 → 퇴장 */
 export function CustomerRound({
   question,
   difficulty,
@@ -64,7 +77,11 @@ export function CustomerRound({
   const [brew, setBrew] = useState<BrewOutcome>({ attempts: 0, skipped: false })
   const [brewMsg, setBrewMsg] = useState<string | null>(null)
   const [surprisedAt, setSurprisedAt] = useState(0)
-  const [result, setResult] = useState<SolveResult | null>(null)
+  /** 지금 상담 단계 (0~3: 선택지 단계, 4: 최종 조언) */
+  const [step, setStep] = useState(0)
+  /** 단계마다 푼 결과 (인덱스 = 단계) */
+  const [results, setResults] = useState<SolveResult[]>([])
+  const result = results[question.steps.length] ?? null
   const [typing, setTyping] = useState(false)
   const [greeting, setGreeting] = useState(true)
   const [brewTalkUntil, setBrewTalkUntil] = useState(0)
@@ -85,8 +102,8 @@ export function CustomerRound({
   }, [brewTalkUntil])
 
   useEffect(() => {
-    onPhaseChange(phase)
-  }, [phase, onPhaseChange])
+    onPhaseChange(phase, step)
+  }, [phase, step, onPhaseChange])
 
   // 오답 뒤 놀란 표정은 잠깐만, 다시 걱정 표정으로
   useEffect(() => {
@@ -127,13 +144,17 @@ export function CustomerRound({
       brewSkipped: brew.skipped || undefined,
       revealed: result?.revealed,
       tip: question.tip,
+      steps: results.map((r) => ({ firstTryCorrect: r.firstTryCorrect, attempts: r.attempts })),
     }
     window.setTimeout(() => onComplete(log), a11y.reduceMotion ? 50 : 750)
   }
 
   const story = a11y.easyMode ? question.easyStory : question.story
   const showOrder = phase === 'order' || phase === 'brew'
-  const showCup = phase === 'served' || phase === 'story' || phase === 'question' || phase === 'right'
+  const showCup = phase === 'served' || phase === 'story' || phase === 'question' || phase === 'reply' || phase === 'right'
+  const finalStep = step >= question.steps.length
+  const stepHint = finalStep ? question.hint : question.steps[step].hint
+  const reply = !finalStep ? question.steps[step].reply : ''
   const steaming = !isIced(drink.ingredients)
   // 말하는 중: 대사 타이핑, 읽어주기, 제조 실수 안내 (손님이 말하는 단계에서만)
   const customerSpeaks = phase !== 'question' || surprisedAt > 0
@@ -141,7 +162,7 @@ export function CustomerRound({
 
   let bubble: string | null = null
   if (phase === 'brew' && brewMsg) bubble = brewMsg
-  if (phase === 'question' && hintShown) bubble = `💡 힌트: ${question.hint}`
+  if (phase === 'question' && hintShown) bubble = `💡 힌트: ${stepHint}`
 
   return (
     <div className="flex flex-col gap-3">
@@ -153,7 +174,7 @@ export function CustomerRound({
         talking={talking}
         pose={poseFor(phase, greeting)}
         animate={!a11y.reduceMotion}
-        reserve={reserveFor(phase, difficulty)}
+        reserve={reserveFor(phase, difficulty, step, question.steps.length)}
       >
         {showOrder && <OrderNote drinkName={drink.name} items={drink.ingredients} />}
         {showCup && (
@@ -171,7 +192,7 @@ export function CustomerRound({
         {bubble && (
           <div
             key={bubble}
-            className="anim-pop absolute left-[3%] top-[5%] z-10 flex max-w-[40%] items-start gap-2 rounded-md border-3 border-cafe-ink bg-cafe-paper p-2 text-cafe-ink shadow-[0_4px_0_#2a1a22] sm:p-3"
+            className="anim-pop absolute left-[3%] top-[5%] z-10 flex max-h-[90%] w-max max-w-[max(40%,min(18rem,94%))] items-start overflow-y-auto gap-2 rounded-md border-3 border-cafe-ink bg-cafe-paper p-2 text-cafe-ink shadow-[0_4px_0_#2a1a22] sm:p-3"
             role="status"
           >
             <p className="flex-1 text-[0.95rem] leading-snug sm:text-base">
@@ -222,28 +243,53 @@ export function CustomerRound({
           speaker={customer.name}
           text={story}
           onNext={() => setPhase('question')}
-          nextLabel="💬 상담해 주기"
+          nextLabel="💬 상담 시작하기"
           onTypingChange={setTyping}
         />
       )}
 
+      {(phase === 'question' || phase === 'reply') && <StepProgress current={phase === 'reply' ? step + 1 : step} />}
+
       {phase === 'question' && (
         <QuestionPanel
+          key={step}
           question={question}
+          step={step}
           difficulty={difficulty}
           seed={seed}
           hintShown={hintShown}
           onHint={onHint}
           onWrong={() => setSurprisedAt(Date.now())}
           onSolved={(r) => {
-            setResult(r)
-            setPhase('right')
+            setResults((rs) => {
+              const next = [...rs]
+              next[step] = r
+              return next
+            })
+            setSurprisedAt(0)
+            setPhase(finalStep ? 'right' : 'reply')
           }}
+        />
+      )}
+
+      {phase === 'reply' && (
+        <DialogueBox
+          key={step}
+          speaker={customer.name}
+          text={fillName(reply, playerName)}
+          onNext={() => {
+            setStep(step + 1)
+            setPhase('question')
+          }}
+          nextLabel={step + 1 < question.steps.length ? '💬 다음 질문하기' : '💡 해결 방법 알려 주기'}
+          actions={<NoteChip step={step} point={question.steps[step].point} />}
+          onTypingChange={setTyping}
         />
       )}
 
       {phase === 'right' && result && (
         <div className="flex flex-col gap-3">
+          <ConsultNote question={question} />
           {(result.revealed || result.typoNote) && (
             <div className="pixel-panel-dark anim-pop p-3">
               {result.revealed ? (
@@ -262,7 +308,6 @@ export function CustomerRound({
             text={fillName(question.correctFeedback, playerName)}
             onNext={finish}
             nextLabel={isLast ? '🌙 오늘 영업 마치기' : '🔔 다음 손님 맞이하기'}
-            actions={<TipCard tip={question.tip} />}
             onTypingChange={setTyping}
           />
         </div>
@@ -290,16 +335,45 @@ function OrderNote({ drinkName, items }: { drinkName: string; items: IngredientI
   )
 }
 
-function TipCard({ tip }: { tip: string }) {
+/** 단계 정답 뒤 대화창에 붙는 "상담 노트" 한 줄 */
+function NoteChip({ step, point }: { step: number; point: string }) {
   return (
-    <div className="anim-pop mr-auto flex items-center gap-2 rounded-md border-3 border-cafe-ink bg-cafe-mint px-3 py-2 text-cafe-ink">
-      <span aria-hidden>🔐</span>
+    <div className="anim-pop mr-auto flex items-center gap-2 rounded-md border-3 border-cafe-ink bg-[#fff1b8] px-3 py-2 text-cafe-ink">
+      <span aria-hidden>📝</span>
       <span>
-        <b>오늘의 보안 레시피</b>
+        <b>
+          상담 노트 {step + 1} · {STEP_LABELS[step]}
+        </b>
         <br />
-        <RichText text={tip} />
+        <RichText text={point} />
       </span>
-      <SpeakButton text={`오늘의 보안 레시피. ${tip}`} size="sm" />
+      <SpeakButton text={`상담 노트. ${point}`} size="sm" />
     </div>
+  )
+}
+
+/** 상담을 마치면 단계마다 배운 점을 한눈에 보여 준다 */
+function ConsultNote({ question }: { question: Question }) {
+  const lines = [...question.steps.map((s) => s.point), question.tip]
+  return (
+    <section className="pixel-panel anim-pop p-3" aria-label="오늘의 상담 노트">
+      <div className="flex items-center gap-2">
+        <h3 className="flex-1 text-lg font-bold">📒 오늘의 상담 노트 · {question.title}</h3>
+        <span className="sr-only">마지막 줄은 오늘의 보안 레시피예요.</span>
+        <SpeakButton text={`오늘의 상담 노트. ${lines.map((l, i) => `${i + 1}단계, ${STEP_LABELS[i]}. ${l}`).join(' ')}`} size="sm" />
+      </div>
+      <ol className="mt-2 grid gap-1 text-[1rem] leading-snug md:grid-cols-2">
+        {lines.map((l, i) => (
+          <li key={i} className={`flex gap-2 rounded-md border-2 border-cafe-ink/30 px-2 py-1 ${i === lines.length - 1 ? 'bg-cafe-mint/40 md:col-span-2' : 'bg-white/60'}`}>
+            <b className="shrink-0">
+              {i === lines.length - 1 ? '🔐' : '✔'} {i + 1}. {STEP_LABELS[i]}
+            </b>
+            <span>
+              <RichText text={l} />
+            </span>
+          </li>
+        ))}
+      </ol>
+    </section>
   )
 }

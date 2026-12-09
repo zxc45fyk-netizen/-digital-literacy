@@ -1,17 +1,34 @@
-// 문항 작성 도우미. 짧은 형식(RawQuestion)으로 쓰면 명세의 Question 구조로 바꿔 준다.
-// - 하(2지선다): [정답(ok), 분명한 오답(bad)]
-// - 중(3지선다): [정답(ok), 매력적인 오답(trap), 분명한 오답(bad)]
-import type { CategoryId, Question } from '../../types'
+// 상담 작성 도우미. 짧은 형식(RawQuestion)으로 쓰면 명세의 Question(상담) 구조로 바꿔 준다.
+// 상담 하나 = 1~4단계(st: 선택지) + 5단계 최종 조언(난이도별)
+// - 1~4단계: [정답(ok), 헷갈리는 오답(tr), 분명한 오답(bad)] — 하 난이도는 정답과 분명한 오답만
+// - 5단계 하(2지선다): [정답(ok), 분명한 오답(bad)]
+// - 5단계 중(3지선다): [정답(ok), 매력적인 오답(trap), 분명한 오답(bad)]
+// - 5단계 상: 주관식(k 인정 키워드, r 거부 키워드)
+import type { CategoryId, ConsultStep, Question } from '../../types'
 import { CATEGORY_PREFIX } from '../../types'
 import { CUSTOMERS, getCustomer } from '../customers'
 import { DRINKS, getDrink } from '../drinks'
 
+/** 상담 1~4단계 원본 */
+export interface RawStep {
+  q?: string // 사장님이 생각할 질문 (없으면 단계별 기본 질문)
+  ok: string // 정답 (사장님의 질문이나 판단)
+  tr: string // 헷갈리는 오답
+  trX: string // 그 설명
+  bad: string // 분명한 오답
+  badX: string // 그 설명
+  a: string // 정답 뒤 손님의 대답
+  pt: string // 배운 점 한 줄
+  h: string // 힌트
+}
+
 export interface RawQuestion {
   t: string // 교사용 제목
   w: string // 주문 대사 끝에 붙는 걱정 한마디
-  s: string // 고민 이야기
-  es: string // 쉬운 말 고민 이야기
-  q: string // 상담 질문
+  s: string // 처음 털어놓는 고민 (자세한 상황은 단계를 거치며 드러난다)
+  es: string // 쉬운 말 고민
+  st: [RawStep, RawStep, RawStep, RawStep] // 1~4단계 상담 질문
+  q: string // 5단계 최종 질문
   eq?: string // 쉬운 말 질문 (없으면 q)
   ok: string // 정답 선택지
   bad: string // 분명한 오답
@@ -25,6 +42,82 @@ export interface RawQuestion {
   h: string // 힌트
   f: string // 정답 피드백 (손님의 감사 + 대처법)
   tip: string // 오늘의 보안 레시피 한 줄
+}
+
+/** 상담 단계 이름 (5단계 = 최종 조언) */
+export const STEP_LABELS = ['상황 듣기', '지금 상태 확인', '문제점 찾기', '위험 알아보기', '해결 방법 찾기'] as const
+export const STEP_COUNT = STEP_LABELS.length
+
+/** 1~4단계 기본 질문 */
+export const STEP_PROMPTS = [
+  '무슨 일인지 알아보려면 먼저 무엇을 물어볼까요?',
+  '지금 상태를 알아보려면 무엇을 물어볼까요?',
+  '이야기를 들어 보니 무엇이 가장 문제일까요?',
+  '이대로 두면 어떤 일이 생길 수 있을까요?',
+] as const
+
+export function buildStep(r: RawStep, i: number): ConsultStep {
+  return {
+    prompt: r.q ?? STEP_PROMPTS[i],
+    choices: [
+      { text: r.ok, correct: true, explanation: r.pt },
+      { text: r.tr, correct: false, explanation: r.trX },
+      { text: r.bad, correct: false, explanation: r.badX },
+    ],
+    reply: r.a,
+    point: r.pt,
+    hint: r.h,
+  }
+}
+
+/**
+ * 교사가 새로 만드는 상담과 단계가 없는 옛 추가 문항에 넣는 기본 1~4단계.
+ * 어떤 주제에도 맞는 상담 순서를 담았고, 교사가 문제 편집기에서 고쳐 쓴다.
+ */
+export function defaultSteps(): ConsultStep[] {
+  const raws: RawStep[] = [
+    {
+      ok: '무슨 일이 있었는지 처음부터 천천히 말해 줄래?',
+      tr: '누가 그랬어? 내가 당장 혼내 줄게!',
+      trX: '화를 내기보다 먼저 무슨 일이 있었는지 차분히 들어야 정확히 도와줄 수 있어요.',
+      bad: '그런 일을 왜 당했어? 네가 조심했어야지.',
+      badX: '손님을 탓하면 솔직하게 말하기 어려워져요. 먼저 편하게 이야기를 들어 줘요.',
+      a: '네... 사실은 좀 무서워서 아무한테도 말 못 했어요. 처음부터 이야기할게요.',
+      pt: '상담은 탓하지 않고 무슨 일이 있었는지 차분히 듣는 것부터 시작해요.',
+      h: '손님이 편하게 말할 수 있는 질문은 무엇일까요?',
+    },
+    {
+      ok: '지금까지 무엇을 누르거나, 알려 주거나, 올렸어?',
+      tr: '그 사람이 몇 살 같았어?',
+      trX: '나이보다 중요한 건 내 정보나 돈이 이미 나갔는지예요. 이미 한 행동을 먼저 확인해요.',
+      bad: '오늘 점심은 뭐 먹었어?',
+      badX: '고민과 상관없는 질문이에요. 지금 상태를 알 수 있는 질문을 골라요.',
+      a: '아직 큰일은 없는 것 같아요. 그런데 이대로 둬도 되는지 모르겠어요.',
+      pt: '이미 한 행동을 확인하면 지금 얼마나 급한지 알 수 있어요.',
+      h: '이미 누르거나 알려 준 것이 있는지 물어봐요.',
+    },
+    {
+      ok: '내 정보나 돈을 원하는 사람이 있다는 점이 문제예요.',
+      tr: '말투가 조금 딱딱했던 점이 문제예요.',
+      trX: '말투는 친절할 수도 있어요. 중요한 건 내 정보나 돈을 달라고 하는지예요.',
+      bad: '아무 문제 없어요.',
+      badX: '내 정보나 돈이 걸린 일은 꼭 짚어 봐야 해요.',
+      a: '그러고 보니 그게 제일 이상했어요. 왜 그걸 달라고 했을까요?',
+      pt: '내 정보나 돈을 달라고 하면 위험 신호예요.',
+      h: '그 사람이 무엇을 원했는지 떠올려 봐요.',
+    },
+    {
+      ok: '내 정보가 퍼지거나 돈을 잃을 수 있어요.',
+      tr: '조금 귀찮아질 뿐이에요.',
+      trX: '귀찮은 것보다 훨씬 큰 일이 생길 수 있어요. 정보와 돈이 빠져나갈 수 있어요.',
+      bad: '오히려 좋은 일이 생길 거예요.',
+      badX: '모르는 사람이 내 정보를 원할 때 좋은 일이 생기는 경우는 드물어요.',
+      a: '그렇게 큰일이 될 수 있는 줄 몰랐어요. 이제 어떻게 해야 해요?',
+      pt: '작은 정보도 모이면 큰 피해가 될 수 있어요.',
+      h: '그대로 두면 무엇을 잃을 수 있을까요?',
+    },
+  ]
+  return raws.map(buildStep)
 }
 
 export const DEFAULT_HIGH_PROMPT = '어떻게 하면 좋을지 핵심 낱말로 짧게 써 주세요.'
@@ -64,6 +157,7 @@ export function buildCategory(category: CategoryId, raws: RawQuestion[], offset:
       orderLine: makeOrderLine(customerId, drinkId, r.w),
       story: r.s,
       easyStory: r.es,
+      steps: r.st.map(buildStep),
       question: r.q,
       easyQuestion: r.eq ?? r.q,
       low: {
