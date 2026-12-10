@@ -157,9 +157,26 @@ export function CustomerRound({
 
   // 단계가 바뀌면 아래 패널을 맨 위부터 보여 준다
   const panelRef = useRef<HTMLDivElement>(null)
+  const innerRef = useRef<HTMLDivElement>(null)
+  const [more, setMore] = useState(false)
+  // 패널 아래에 가려진 내용이 있는지 (스크롤하거나 내용 크기가 바뀔 때마다 확인)
+  const checkMore = () => {
+    const el = panelRef.current
+    setMore(!!el && el.scrollHeight - el.scrollTop - el.clientHeight > 8)
+  }
   useEffect(() => {
     panelRef.current?.scrollTo({ top: 0 })
   }, [phase, step])
+  useEffect(() => {
+    const el = panelRef.current
+    const inner = innerRef.current
+    if (!el || !inner || typeof ResizeObserver === 'undefined') return
+    const check = () => setMore(el.scrollHeight - el.scrollTop - el.clientHeight > 8)
+    const ro = new ResizeObserver(check)
+    ro.observe(el)
+    ro.observe(inner)
+    return () => ro.disconnect()
+  }, [])
 
   let bubble: string | null = null
   if (phase === 'brew' && brewMsg) bubble = brewMsg
@@ -210,115 +227,131 @@ export function CustomerRound({
         </div>
       </div>
       {/* 장면 아래 패널: 장면 크기는 그대로 두고, 긴 내용은 이 안에서만 스크롤한다 */}
-      <div ref={panelRef} className="panel-scroll -mx-1 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-1 pb-2">
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <div ref={panelRef} onScroll={checkMore} onAnimationEnd={checkMore} onTransitionEnd={checkMore} className="panel-scroll -mx-1 min-h-0 flex-1 overflow-y-auto px-1 pb-2">
+          <div ref={innerRef} className="flex flex-col gap-3">
 
-        {phase === 'order' && (
-          <DialogueBox
-            speaker={customer.name}
-            text={question.orderLine}
-            onNext={() => {
-              if (skipBrewing) serve({ attempts: 0, skipped: true })
-              else setPhase('brew')
-            }}
-            nextLabel={skipBrewing ? '☕ 음료 내어 주기' : '☕ 음료 만들러 가기'}
-            onTypingChange={setTyping}
-          />
-        )}
+            {phase === 'order' && (
+              <DialogueBox
+                speaker={customer.name}
+                text={question.orderLine}
+                onNext={() => {
+                  if (skipBrewing) serve({ attempts: 0, skipped: true })
+                  else setPhase('brew')
+                }}
+                nextLabel={skipBrewing ? '☕ 음료 내어 주기' : '☕ 음료 만들러 가기'}
+                onTypingChange={setTyping}
+              />
+            )}
 
-        {phase === 'brew' && (
-          <DrinkMakerModal
-            drink={drink}
-            onMistake={(line) => {
-              setBrewMsg(line)
-              setBrewTalkUntil(Date.now() + 1600)
-            }}
-            onRetry={() => setBrewMsg(null)}
-            onServe={serve}
-          />
-        )}
+            {phase === 'brew' && (
+              <DrinkMakerModal
+                drink={drink}
+                onMistake={(line) => {
+                  setBrewMsg(line)
+                  setBrewTalkUntil(Date.now() + 1600)
+                }}
+                onRetry={() => setBrewMsg(null)}
+                onServe={serve}
+              />
+            )}
 
-        {phase === 'served' && (
-          <DialogueBox
-            speaker={customer.name}
-            text={`와, ${drink.name} 정말 맛있어요! 고마워요, 사장님. ...사실 고민이 하나 있는데 들어 주실래요?`}
-            onNext={() => setPhase('story')}
-            nextLabel="🙂 이야기 들어 주기"
-            onTypingChange={setTyping}
-          />
-        )}
+            {phase === 'served' && (
+              <DialogueBox
+                speaker={customer.name}
+                text={`와, ${drink.name} 정말 맛있어요! 고마워요, 사장님. ...사실 고민이 하나 있는데 들어 주실래요?`}
+                onNext={() => setPhase('story')}
+                nextLabel="🙂 이야기 들어 주기"
+                onTypingChange={setTyping}
+              />
+            )}
 
-        {phase === 'story' && (
-          <DialogueBox
-            speaker={customer.name}
-            text={story}
-            onNext={() => setPhase('question')}
-            nextLabel="💬 상담 시작하기"
-            onTypingChange={setTyping}
-          />
-        )}
+            {phase === 'story' && (
+              <DialogueBox
+                speaker={customer.name}
+                text={story}
+                onNext={() => setPhase('question')}
+                nextLabel="💬 상담 시작하기"
+                onTypingChange={setTyping}
+              />
+            )}
 
-        {(phase === 'question' || phase === 'reply') && <StepProgress current={phase === 'reply' ? step + 1 : step} />}
+            {(phase === 'question' || phase === 'reply') && <StepProgress current={phase === 'reply' ? step + 1 : step} />}
 
-        {phase === 'question' && (
-          <QuestionPanel
-            key={step}
-            question={question}
-            step={step}
-            difficulty={difficulty}
-            seed={seed}
-            hintShown={hintShown}
-            onHint={onHint}
-            onWrong={() => setSurprisedAt(Date.now())}
-            onSolved={(r) => {
-              setResults((rs) => {
-                const next = [...rs]
-                next[step] = r
-                return next
-              })
-              setSurprisedAt(0)
-              setPhase(finalStep ? 'right' : 'reply')
-            }}
-          />
-        )}
+            {phase === 'question' && (
+              <QuestionPanel
+                key={step}
+                question={question}
+                step={step}
+                difficulty={difficulty}
+                seed={seed}
+                hintShown={hintShown}
+                onHint={onHint}
+                onWrong={() => setSurprisedAt(Date.now())}
+                onSolved={(r) => {
+                  setResults((rs) => {
+                    const next = [...rs]
+                    next[step] = r
+                    return next
+                  })
+                  setSurprisedAt(0)
+                  setPhase(finalStep ? 'right' : 'reply')
+                }}
+              />
+            )}
 
-        {phase === 'reply' && (
-          <DialogueBox
-            key={step}
-            speaker={customer.name}
-            text={fillName(reply, playerName)}
-            onNext={() => {
-              setStep(step + 1)
-              setPhase('question')
-            }}
-            nextLabel={step + 1 < question.steps.length ? '💬 다음 질문하기' : '💡 해결 방법 알려 주기'}
-            actions={<NoteChip step={step} point={question.steps[step].point} />}
-            onTypingChange={setTyping}
-          />
-        )}
+            {phase === 'reply' && (
+              <DialogueBox
+                key={step}
+                speaker={customer.name}
+                text={fillName(reply, playerName)}
+                onNext={() => {
+                  setStep(step + 1)
+                  setPhase('question')
+                }}
+                nextLabel={step + 1 < question.steps.length ? '💬 다음 질문하기' : '💡 해결 방법 알려 주기'}
+                actions={<NoteChip step={step} point={question.steps[step].point} />}
+                onTypingChange={setTyping}
+              />
+            )}
 
-        {phase === 'right' && result && (
-          <div className="flex flex-col gap-3">
-            <ConsultNote question={question} />
-            {(result.revealed || result.typoNote) && (
-              <div className="pixel-panel-dark anim-pop p-3">
-                {result.revealed ? (
-                  <p>
-                    📖 정답은 <b className="text-cafe-lamp">"{question.high.modelAnswer}"</b> 예요. 다음에는 꼭 맞힐 수 있어요!
-                  </p>
-                ) : (
-                  <p>
-                    ⭕ 정답이에요! 바른 낱말은 <b className="text-cafe-lamp">"{result.typoNote}"</b> 예요.
-                  </p>
+            {phase === 'right' && result && (
+              <div className="flex flex-col gap-3">
+                <ConsultNote question={question} />
+                {(result.revealed || result.typoNote) && (
+                  <div className="pixel-panel-dark anim-pop p-3">
+                    {result.revealed ? (
+                      <p>
+                        📖 정답은 <b className="text-cafe-lamp">"{question.high.modelAnswer}"</b> 예요. 다음에는 꼭 맞힐 수 있어요!
+                      </p>
+                    ) : (
+                      <p>
+                        ⭕ 정답이에요! 바른 낱말은 <b className="text-cafe-lamp">"{result.typoNote}"</b> 예요.
+                      </p>
+                    )}
+                  </div>
                 )}
+                <DialogueBox
+                  speaker={customer.name}
+                  text={fillName(question.correctFeedback, playerName)}
+                  onNext={finish}
+                  nextLabel={isLast ? '🌙 오늘 영업 마치기' : '🔔 다음 손님 맞이하기'}
+                  onTypingChange={setTyping}
+                />
               </div>
             )}
-            <DialogueBox
-              speaker={customer.name}
-              text={fillName(question.correctFeedback, playerName)}
-              onNext={finish}
-              nextLabel={isLast ? '🌙 오늘 영업 마치기' : '🔔 다음 손님 맞이하기'}
-              onTypingChange={setTyping}
-            />
+          </div>
+        </div>
+        {/* 아래에 가려진 내용이 있으면 알려 주고, 누르면 내려 준다 */}
+        {more && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center">
+            <button
+              type="button"
+              className="pixel-btn pixel-btn-cream anim-pop pointer-events-auto !min-h-11 !py-1 shadow-lg"
+              onClick={() => panelRef.current?.scrollBy({ top: panelRef.current.clientHeight * 0.8, behavior: a11y.reduceMotion ? 'auto' : 'smooth' })}
+            >
+              ▼ 아래로 더 보기
+            </button>
           </div>
         )}
       </div>

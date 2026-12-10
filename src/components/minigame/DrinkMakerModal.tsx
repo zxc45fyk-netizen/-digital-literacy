@@ -58,9 +58,7 @@ export function DrinkMakerModal({ drink, onMistake, onRetry, onServe }: Props) {
 
   const current = BREW_STEPS[step]
   const recipeNames = drink.ingredients.map((i) => INGREDIENT_MAP[i].name)
-  const instruction = done
-    ? `${drink.name} 완성! 손님에게 건네 주세요.`
-    : `${step + 1}단계, ${current.label}. ${current.guide}`
+  const instruction = done ? `${drink.name} 완성! 손님에게 건네 주세요.` : `${step + 1}단계, ${current.label}. ${current.guide}`
   useAutoRead(instruction)
 
   useEffect(() => {
@@ -122,10 +120,15 @@ export function DrinkMakerModal({ drink, onMistake, onRetry, onServe }: Props) {
         <h2 id="brew-title" ref={headingRef} tabIndex={-1} className="text-lg outline-none">
           ☕ 음료 만들기
         </h2>
-        <p className="flex flex-wrap items-center gap-1 rounded-md border-2 border-cafe-ink/30 bg-[#fffbe8] px-2 py-0.5 text-sm" aria-label={`주문: ${drink.name}, 재료 ${recipeNames.join(', ')}`}>
+        <p
+          className="flex flex-wrap items-center gap-1 rounded-md border-2 border-cafe-ink/30 bg-[#fffbe8] px-2 py-0.5 text-sm"
+          aria-label={`주문: ${drink.name}, 재료 ${recipeNames.join(', ')}`}
+        >
           <span aria-hidden>📝</span>
           <b>{drink.name}</b>
-          <span aria-hidden className="opacity-60">=</span>
+          <span aria-hidden className="opacity-60">
+            =
+          </span>
           {drink.ingredients.map((i, k) => (
             <span key={i} className="inline-flex items-center gap-0.5" aria-hidden>
               {k > 0 && <span className="opacity-60">+</span>}
@@ -193,59 +196,62 @@ export function DrinkMakerModal({ drink, onMistake, onRetry, onServe }: Props) {
                 <SpeakButton text={`${current.label}. ${current.guide}`} size="sm" />
               </p>
               {guide && <p className="font-readable text-sm text-[#a33a4a]">✨ 반짝이는 재료가 주문서에 있는 재료예요!</p>}
-              <div className="flex flex-wrap gap-2" role="group" aria-label={current.label}>
-                {stepItems.map((ing) => {
-                  const on = cup.includes(ing.id)
-                  const needed = guide && drink.ingredients.includes(ing.id) && !on
-                  const form = INGREDIENT_FORM[ing.id]
-                  return (
-                    <button
-                      key={ing.id}
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => pick(ing.id)}
-                      className={`pixel-btn !min-h-16 !min-w-28 flex-col !gap-0 !px-3 !py-1 ${on ? 'pixel-btn-teal' : 'pixel-btn-cream'} ${needed ? 'anim-sparkle' : ''}`}
-                    >
-                      <span className="flex items-center gap-1.5">
-                        <PixelSprite grid={ingredientIcon(ing.id)} className="h-10 w-10" />
-                        <span className="text-left leading-tight">
-                          {ing.name}
-                          {form && <span className="block text-xs opacity-70">{form}</span>}
+              {/* 재료 버튼과 [처음부터]·[다음 단계]를 한 줄에 두어 트레이 높이를 줄인다 (장면 크기가 고정이라 아래 공간이 좁다) */}
+              <div className="flex flex-wrap items-end gap-2">
+                <div className="flex flex-wrap gap-2" role="group" aria-label={current.label}>
+                  {stepItems.map((ing) => {
+                    const on = cup.includes(ing.id)
+                    const needed = guide && drink.ingredients.includes(ing.id) && !on
+                    const form = INGREDIENT_FORM[ing.id]
+                    return (
+                      <button
+                        key={ing.id}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => pick(ing.id)}
+                        className={`pixel-btn !min-h-16 !min-w-28 flex-col !gap-0 !px-3 !py-1 ${on ? 'pixel-btn-teal' : 'pixel-btn-cream'} ${needed ? 'anim-sparkle' : ''}`}
+                      >
+                        <span className="flex items-center gap-1.5">
+                          <PixelSprite grid={ingredientIcon(ing.id)} className="h-10 w-10" />
+                          <span className="text-left leading-tight">
+                            {ing.name}
+                            {form && <span className="block text-xs opacity-70">{form}</span>}
+                          </span>
+                          {on && <span aria-hidden>✔</span>}
                         </span>
-                        {on && <span aria-hidden>✔</span>}
-                      </span>
+                      </button>
+                    )
+                  })}
+                </div>
+                <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+                  {step > 0 && (
+                    <button type="button" className="pixel-btn pixel-btn-cream" onClick={() => setStep(step - 1)}>
+                      ◀ 이전
                     </button>
-                  )
-                })}
-              </div>
-              <div className="flex flex-wrap items-center justify-end gap-2">
-                {step > 0 && (
-                  <button type="button" className="pixel-btn pixel-btn-cream" onClick={() => setStep(step - 1)}>
-                    ◀ 이전
+                  )}
+                  <button
+                    type="button"
+                    className="pixel-btn pixel-btn-cream"
+                    onClick={() => {
+                      setCup([])
+                      setStep(0)
+                      onRetry()
+                      playSfx('select')
+                    }}
+                    disabled={!cup.length}
+                  >
+                    ↺ 처음부터
                   </button>
-                )}
-                <button
-                  type="button"
-                  className="pixel-btn pixel-btn-cream"
-                  onClick={() => {
-                    setCup([])
-                    setStep(0)
-                    onRetry()
-                    playSfx('select')
-                  }}
-                  disabled={!cup.length}
-                >
-                  ↺ 처음부터
-                </button>
-                {isLastStep ? (
-                  <button type="button" className="pixel-btn" onClick={finish} disabled={!cup.length}>
-                    ☕ 완성하기
-                  </button>
-                ) : (
-                  <button type="button" className="pixel-btn" onClick={() => setStep(step + 1)} disabled={!canNext}>
-                    {current.kind === 'flavor' && !chosenInStep.length ? '안 넣고 다음 ▶' : '다음 단계 ▶'}
-                  </button>
-                )}
+                  {isLastStep ? (
+                    <button type="button" className="pixel-btn" onClick={finish} disabled={!cup.length}>
+                      ☕ 완성하기
+                    </button>
+                  ) : (
+                    <button type="button" className="pixel-btn" onClick={() => setStep(step + 1)} disabled={!canNext}>
+                      {current.kind === 'flavor' && !chosenInStep.length ? '안 넣고 다음 ▶' : '다음 단계 ▶'}
+                    </button>
+                  )}
+                </div>
               </div>
             </>
           ) : (
