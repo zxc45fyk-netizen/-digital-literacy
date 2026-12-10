@@ -270,3 +270,11 @@ html[data-motion='reduce'] *::after {
   animation-iteration-count: 1 !important;
   transition-duration: 0.001ms !important;
 }
+
+/* 장면 아래 패널 스크롤: 내용이 길 때 스크롤바가 잘 보이게 (장면 크기는 고정) */
+.panel-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-cafe-amber) transparent;
+}
+.panel-scroll::-webkit-scrollbar { width: 10px; }
+.panel-scroll::-webkit-scrollbar-thumb { background: var(--color-cafe-amber); border-radius: 5px; }

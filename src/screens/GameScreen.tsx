@@ -78,7 +78,7 @@ export function GameScreen({ session: initial, questionsById, onExit, onFinish }
   }, [])
 
   return (
-    <div className="mx-auto flex min-h-full w-full max-w-6xl flex-col gap-3 p-3">
+    <div className="mx-auto flex h-full w-full max-w-6xl flex-col gap-3 p-3">
       <GameTopBar
         studentName={session.studentName}
         index={session.index}

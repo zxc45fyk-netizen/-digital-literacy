@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Choice, Difficulty, Question } from '../../types'
 import { useApp } from '../../context/AppContext'
 import { useAutoRead } from '../../hooks/useSpeech'
@@ -45,6 +45,11 @@ export function QuestionPanel({ question, step, difficulty, seed, hintShown, onH
   const [attempts, setAttempts] = useState<string[]>([])
   const [wrongIdx, setWrongIdx] = useState<number[]>([])
   const [feedback, setFeedback] = useState<string | null>(null)
+  // 오답 안내가 뜨면 안내를 패널 맨 위로 올려, 장면 크기를 바꾸지 않고도 안내와 선택지가 함께 보이게 한다
+  const feedbackRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (feedback) feedbackRef.current?.scrollIntoView({ block: 'start', behavior: a11y.reduceMotion ? 'auto' : 'smooth' })
+  }, [feedback, attempts.length, a11y.reduceMotion])
 
   const final = step >= question.steps.length
   const freeText = final && difficulty === 'high'
@@ -123,7 +128,7 @@ export function QuestionPanel({ question, step, difficulty, seed, hintShown, onH
       </div>
 
       {feedback && (
-        <div className="anim-pop mt-3 flex items-start gap-3 rounded-md border-3 border-cafe-ink bg-[#ffe6c9] p-3" role="status">
+        <div ref={feedbackRef} className="anim-pop mt-3 flex scroll-mt-1 items-start gap-3 rounded-md border-3 border-cafe-ink bg-[#ffe6c9] p-3" role="status">
           <span className="text-2xl" aria-hidden>
             🤔
           </span>
