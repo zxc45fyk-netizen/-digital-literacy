@@ -183,7 +183,7 @@ export function CustomerRound({
   if (phase === 'question' && hintShown) bubble = `💡 힌트: ${stepHint}`
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3">
+    <div className="flex min-h-0 flex-1 flex-col gap-1">
       {/* 넓은 화면: [도움 버튼 | 장면 | 빈칸] 세 칸으로 장면을 가운데 두고, 좁은 화면: 도움 버튼 아래 장면 */}
       <div className="flex shrink-0 flex-col gap-2 lg:grid lg:grid-cols-[minmax(12rem,1fr)_minmax(0,auto)_minmax(12rem,1fr)] lg:items-start lg:gap-3">
         {side && <div className="lg:w-48 lg:justify-self-end">{side}</div>}
@@ -226,9 +226,10 @@ export function CustomerRound({
           </CafeScene>
         </div>
       </div>
-      {/* 장면 아래 패널: 장면 크기는 그대로 두고, 긴 내용은 이 안에서만 스크롤한다 */}
+      {/* 장면 아래 패널: 장면 크기는 그대로 두고, 긴 내용은 이 안에서만 스크롤한다.
+          위 여백(pt-5)은 대화창 위로 튀어나온 이름표가 스크롤 영역에 잘리지 않게 하는 자리 */}
       <div className="relative flex min-h-0 flex-1 flex-col">
-        <div ref={panelRef} onScroll={checkMore} onAnimationEnd={checkMore} onTransitionEnd={checkMore} className="panel-scroll -mx-1 min-h-0 flex-1 overflow-y-auto px-1 pb-2">
+        <div ref={panelRef} onScroll={checkMore} onAnimationEnd={checkMore} onTransitionEnd={checkMore} className="panel-scroll -mx-1 min-h-0 flex-1 overflow-y-auto px-1 pt-5 pb-2">
           <div ref={innerRef} className="flex flex-col gap-3">
 
             {phase === 'order' && (
