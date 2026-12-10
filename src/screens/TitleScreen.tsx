@@ -36,7 +36,7 @@ export function TitleScreen({ hasSave, saveName, onStart, onContinue, onTeacher 
       <CafeScene scene="sunset" customer={mascot} expression="happy" pose="wave" animate={!a11y.reduceMotion} reserve={300}>
         {/* 간판은 창문 위에 걸어 손님 얼굴을 가리지 않는다 */}
         <div className="absolute left-[4%] top-[9%] flex w-[34%] justify-center">
-          <h1 className="anim-pop rounded-md border-4 border-cafe-ink bg-cafe-wood-dark px-[3%] py-[1%] text-center text-cafe-lamp shadow-[0_6px_0_#120c10,0_0_40px_#ffd47a66]">
+          <h1 className="font-pixel anim-pop rounded-md border-4 border-cafe-ink bg-cafe-wood-dark px-[3%] py-[1%] text-center text-cafe-lamp shadow-[0_6px_0_#120c10,0_0_40px_#ffd47a66]">
             <span className="block text-[clamp(1.3rem,4vw,2.8rem)] leading-tight tracking-wider">시크릿 브루</span>
             <span className="block text-[clamp(0.7rem,1.7vw,1.1rem)] text-cafe-cream">우리 학교 보안 카페</span>
           </h1>

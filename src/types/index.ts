@@ -162,7 +162,8 @@ export type TextSpeed = 'slow' | 'normal' | 'fast'
 export interface A11ySettings {
   autoRead: boolean
   easyMode: boolean
-  readableFont: boolean
+  /** 픽셀 글꼴(둥근모꼴)로 보기. 기본은 또렷한 글꼴. 예전 `readableFont`는 쓰지 않는다 */
+  pixelFont: boolean
   fontSize: FontSize
   speechRate: number
   textSpeed: TextSpeed

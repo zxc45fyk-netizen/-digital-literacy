@@ -7,7 +7,7 @@ import { A11yPanel } from '../components/ui/A11yPanel'
 import { Modal } from '../components/ui/Modal'
 import { CustomerRound } from '../components/game/CustomerRound'
 import type { RoundPhase } from '../components/game/CustomerRound'
-import { GameTopBar } from '../components/game/GameTopBar'
+import { GameHelpButtons, GameTopBar } from '../components/game/GameTopBar'
 
 interface Props {
   session: SessionState
@@ -78,14 +78,11 @@ export function GameScreen({ session: initial, questionsById, onExit, onFinish }
   }, [])
 
   return (
-    <div className="mx-auto flex h-full w-full max-w-6xl flex-col gap-3 p-3">
+    <div className="game-layout mx-auto flex h-full w-full max-w-7xl flex-col gap-3 p-3">
       <GameTopBar
         studentName={session.studentName}
         index={session.index}
         total={total}
-        hintAvailable={!!question && phase === 'question'}
-        hintShown={hintShown}
-        onHint={showHint}
         onSettings={() => setShowSettings(true)}
         onExit={() => setConfirmExit(true)}
       />
@@ -104,6 +101,7 @@ export function GameScreen({ session: initial, questionsById, onExit, onFinish }
           onHint={showHint}
           onPhaseChange={onPhaseChange}
           onComplete={complete}
+          side={<GameHelpButtons hintAvailable={phase === 'question'} hintShown={hintShown} onHint={showHint} />}
         />
       ) : (
         <div className="pixel-panel p-6 text-center">

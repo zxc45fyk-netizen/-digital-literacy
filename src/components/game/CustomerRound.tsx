@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import type { AnswerLog, Difficulty, Expression, IngredientId, Question, SceneKind } from '../../types'
 import { STEP_LABELS } from '../../data/questions/builder'
 import { useApp } from '../../context/AppContext'
@@ -37,15 +38,17 @@ interface Props {
   onHint: () => void
   /** 장면과 상담 단계(0~4)가 바뀔 때 (힌트는 단계마다 따로) */
   onPhaseChange: (phase: RoundPhase, step: number) => void
+  /** 도움 버튼: 넓은 화면에서는 장면 왼쪽에 세로로, 좁은 화면에서는 장면 위에 */
+  side?: ReactNode
   onComplete: (log: AnswerLog) => void
 }
 
 /**
- * 장면 아래 UI(상단 바·진행 표시줄·아래 패널)에 남겨 둘 높이(px).
+ * 장면 밖 UI(상단 바·도움 버튼·진행 표시줄·아래 패널)에 남겨 둘 높이. `src/index.css`의 `.game-layout`에서 정한다.
  * 단계마다 다르게 하면 아래 패널이 바뀔 때마다 장면 크기가 커졌다 작아졌다 해서 눈이 피로하므로
  * 게임 내내 한 값으로 고정한다. 이보다 긴 패널은 패널 안에서 스크롤한다.
  */
-const GAME_RESERVE = 510
+const GAME_RESERVE = 'var(--game-reserve)'
 
 /** 손님 한 명: 주문 → 음료 제조 → 고민 → 5단계 상담(질문 → 대답 반복, 마지막은 해결 방법) → 감사 인사 → 퇴장 */
 export function CustomerRound({
@@ -60,6 +63,7 @@ export function CustomerRound({
   onHint,
   onPhaseChange,
   onComplete,
+  side,
 }: Props) {
   const { a11y } = useApp()
   const customer = getCustomer(question.customerId)
@@ -163,43 +167,47 @@ export function CustomerRound({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <div className="shrink-0">
-        <CafeScene
-          scene={scene}
-          customer={customer}
-          expression={expression}
-          customerState={phase === 'leaving' ? 'leave' : phase === 'order' ? 'enter' : 'stay'}
-          talking={talking}
-          pose={poseFor(phase, greeting)}
-          animate={!a11y.reduceMotion}
-          reserve={GAME_RESERVE}
-        >
-          {showOrder && <OrderNote drinkName={drink.name} items={drink.ingredients} />}
-          {showCup && (
-            <div className="absolute" style={{ left: '61%', bottom: '13.5%', width: '8.125%' }}>
-              {steaming && (
-                <div className="pointer-events-none absolute -top-[14%] left-[22%] flex gap-[12%]" aria-hidden>
-                  {[0, 1, 2].map((i) => (
-                    <span key={i} className="anim-steam block h-4 w-1 rounded-full bg-white/70" style={{ animationDelay: `${i * 0.5}s` }} />
-                  ))}
-                </div>
-              )}
-              <PixelSprite grid={buildCup(drink.ingredients)} className={`w-full ${phase === 'served' ? 'anim-pop' : ''}`} title={drink.name} />
-            </div>
-          )}
-          {bubble && (
-            <div
-              key={bubble}
-              className="anim-pop absolute left-[3%] top-[5%] z-10 flex max-h-[90%] w-max max-w-[max(40%,min(18rem,94%))] items-start overflow-y-auto gap-2 rounded-md border-3 border-cafe-ink bg-cafe-paper p-2 text-cafe-ink shadow-[0_4px_0_#2a1a22] sm:p-3"
-              role="status"
-            >
-              <p className="flex-1 text-[0.95rem] leading-snug sm:text-base">
-                <RichText text={bubble} />
-              </p>
-              <SpeakButton text={bubble} size="sm" />
-            </div>
-          )}
-        </CafeScene>
+      {/* 넓은 화면: [도움 버튼 | 장면 | 빈칸] 세 칸으로 장면을 가운데 두고, 좁은 화면: 도움 버튼 아래 장면 */}
+      <div className="flex shrink-0 flex-col gap-2 lg:grid lg:grid-cols-[minmax(12rem,1fr)_minmax(0,auto)_minmax(12rem,1fr)] lg:items-start lg:gap-3">
+        {side && <div className="lg:w-48 lg:justify-self-end">{side}</div>}
+        <div className="game-scene-w min-w-0">
+          <CafeScene
+            scene={scene}
+            customer={customer}
+            expression={expression}
+            customerState={phase === 'leaving' ? 'leave' : phase === 'order' ? 'enter' : 'stay'}
+            talking={talking}
+            pose={poseFor(phase, greeting)}
+            animate={!a11y.reduceMotion}
+            reserve={GAME_RESERVE}
+          >
+            {showOrder && <OrderNote drinkName={drink.name} items={drink.ingredients} />}
+            {showCup && (
+              <div className="absolute" style={{ left: '61%', bottom: '13.5%', width: '8.125%' }}>
+                {steaming && (
+                  <div className="pointer-events-none absolute -top-[14%] left-[22%] flex gap-[12%]" aria-hidden>
+                    {[0, 1, 2].map((i) => (
+                      <span key={i} className="anim-steam block h-4 w-1 rounded-full bg-white/70" style={{ animationDelay: `${i * 0.5}s` }} />
+                    ))}
+                  </div>
+                )}
+                <PixelSprite grid={buildCup(drink.ingredients)} className={`w-full ${phase === 'served' ? 'anim-pop' : ''}`} title={drink.name} />
+              </div>
+            )}
+            {bubble && (
+              <div
+                key={bubble}
+                className="anim-pop absolute left-[3%] top-[5%] z-10 flex max-h-[90%] w-max max-w-[max(40%,min(18rem,94%))] items-start overflow-y-auto gap-2 rounded-md border-3 border-cafe-ink bg-cafe-paper p-2 text-cafe-ink shadow-[0_4px_0_#2a1a22] sm:p-3"
+                role="status"
+              >
+                <p className="flex-1 text-[0.95rem] leading-snug sm:text-base">
+                  <RichText text={bubble} />
+                </p>
+                <SpeakButton text={bubble} size="sm" />
+              </div>
+            )}
+          </CafeScene>
+        </div>
       </div>
       {/* 장면 아래 패널: 장면 크기는 그대로 두고, 긴 내용은 이 안에서만 스크롤한다 */}
       <div ref={panelRef} className="panel-scroll -mx-1 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-1 pb-2">

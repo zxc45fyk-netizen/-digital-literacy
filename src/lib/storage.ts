@@ -43,7 +43,7 @@ export function defaultA11y(): A11ySettings {
   return {
     autoRead: false,
     easyMode: false,
-    readableFont: false,
+    pixelFont: false,
     fontSize: 'normal',
     speechRate: 0.9,
     textSpeed: 'normal',

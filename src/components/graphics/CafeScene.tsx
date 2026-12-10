@@ -20,8 +20,8 @@ interface Props {
   pose?: Pose
   animate: boolean
   children?: ReactNode
-  /** 화면 아래에 남겨 둘 높이(px). 장면이 화면을 넘지 않도록 너비를 제한한다 */
-  reserve?: number
+  /** 장면 밖 UI에 남겨 둘 높이. 숫자는 px, 글자는 CSS 길이(예: 'var(--game-reserve)'). 장면이 화면을 넘지 않도록 너비를 제한한다 */
+  reserve?: number | string
 }
 
 export function CafeScene({
@@ -38,7 +38,7 @@ export function CafeScene({
   return (
     <div
       className="relative mx-auto aspect-[16/9] w-full overflow-hidden rounded-md border-4 border-[#1d1218] bg-cafe-night shadow-[0_8px_0_#120c10]"
-      style={{ maxWidth: `max(320px, calc((100dvh - ${reserve}px) * 16 / 9))` }}
+      style={{ maxWidth: `max(320px, calc((100dvh - ${typeof reserve === 'number' ? `${reserve}px` : reserve}) * 16 / 9))` }}
     >
       <CafeBackground scene={scene} animate={animate} />
       <CafeCounter animate={animate} />

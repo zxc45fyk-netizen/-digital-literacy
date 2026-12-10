@@ -44,10 +44,10 @@ export function A11ySettingsForm() {
         onChange={(v) => setA11y({ easyMode: v })}
       />
       <Toggle
-        label="🔤 읽기 쉬운 글꼴"
-        description="픽셀 글꼴 대신 또렷한 글꼴로 바꿔요."
-        checked={a11y.readableFont}
-        onChange={(v) => setA11y({ readableFont: v })}
+        label="🕹 픽셀 글꼴"
+        description="게임 느낌의 네모난 글꼴로 바꿔요. 화면 크기에 따라 글자가 조금 거칠게 보일 수 있어요."
+        checked={a11y.pixelFont}
+        onChange={(v) => setA11y({ pixelFont: v })}
       />
       <Toggle
         label="🐢 움직임 줄이기"

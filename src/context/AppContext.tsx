@@ -81,10 +81,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // 접근성 설정을 문서 전체에 반영
   useEffect(() => {
     const el = document.documentElement
-    el.dataset.font = a11y.readableFont ? 'readable' : 'pixel'
+    el.dataset.font = a11y.pixelFont ? 'pixel' : 'readable'
     el.dataset.size = a11y.fontSize
     el.dataset.motion = a11y.reduceMotion ? 'reduce' : 'full'
-  }, [a11y.readableFont, a11y.fontSize, a11y.reduceMotion])
+  }, [a11y.pixelFont, a11y.fontSize, a11y.reduceMotion])
 
   // 소리 설정 반영
   useEffect(() => setSoundPrefs({ bgm: a11y.bgm, sfx: a11y.sfx }), [a11y.bgm, a11y.sfx])

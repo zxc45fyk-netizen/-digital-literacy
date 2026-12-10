@@ -47,15 +47,23 @@ body {
   margin: 0;
   background: var(--color-cafe-night);
   color: var(--color-cafe-cream);
-  font-family: var(--font-pixel);
+  font-family: var(--font-readable);
   line-height: 1.6;
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
 
-/* 가독성 폰트 모드: <html data-font="readable"> */
-html[data-font='readable'] body {
-  font-family: var(--font-readable);
+/*
+ * 기본 글꼴은 또렷한 Pretendard. 둥근모꼴(픽셀 글꼴)은 16px 칸에 맞춰 만든 글꼴이라
+ * 18px·21.6px처럼 16의 배수가 아닌 크기에서는 획 굵기가 들쭉날쭉해 글씨가 깨져 보였다.
+ * 픽셀 글꼴은 도움 설정에서 고를 수 있다: <html data-font="pixel">
+ */
+html[data-font='pixel'] body {
+  font-family: var(--font-pixel);
+}
+
+.font-pixel {
+  font-family: var(--font-pixel);
 }
 
 .font-readable {
@@ -278,3 +286,18 @@ html[data-motion='reduce'] *::after {
 }
 .panel-scroll::-webkit-scrollbar { width: 10px; }
 .panel-scroll::-webkit-scrollbar-thumb { background: var(--color-cafe-amber); border-radius: 5px; }
+
+/* 게임 화면: 장면 밖 UI에 남길 높이. 넓은 화면은 도움 버튼이 장면 왼쪽에 있어 위쪽 줄이 하나 줄어든다 */
+.game-layout {
+  --game-reserve: 520px;
+}
+@media (min-width: 1024px) {
+  .game-layout {
+    --game-reserve: 426px;
+  }
+  /* 가운데 칸 너비 = 장면 너비 (칸이 좁으면 줄어든다) */
+  .game-scene-w {
+    width: calc((100dvh - var(--game-reserve)) * 16 / 9);
+    max-width: 100%;
+  }
+}
