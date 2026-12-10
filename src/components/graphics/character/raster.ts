@@ -47,8 +47,40 @@ export function poly(pts: readonly Pt[]): Mask {
   })
 }
 
+/** 끊기지 않는 1픽셀 선 (8방향으로 이어진 칸). 가는 선을 픽셀 중심 판정으로 칠하면 대각선이 점선처럼 끊긴다 */
+export function pixelLine(ax: number, ay: number, bx: number, by: number): Mask {
+  const m = emptyMask()
+  let x0 = Math.floor(ax)
+  let y0 = Math.floor(ay)
+  const x1 = Math.floor(bx)
+  const y1 = Math.floor(by)
+  const dx = Math.abs(x1 - x0)
+  const dy = -Math.abs(y1 - y0)
+  const sx = x0 < x1 ? 1 : -1
+  const sy = y0 < y1 ? 1 : -1
+  let err = dx + dy
+  for (;;) {
+    if (x0 >= 0 && x0 < W && y0 >= 0 && y0 < H) m[y0 * W + x0] = 1
+    if (x0 === x1 && y0 === y1) break
+    const e2 = 2 * err
+    if (e2 >= dy) {
+      err += dy
+      x0 += sx
+    }
+    if (e2 <= dx) {
+      err += dx
+      y0 += sy
+    }
+  }
+  return m
+}
+
+/** 이 굵기(반지름)보다 가는 선은 1픽셀 선으로 그린다 */
+const THIN = 0.72
+
 /** 양 끝 굵기가 다른 둥근 막대 (팔, 머리카락 가닥) */
 export function capsule(ax: number, ay: number, ar: number, bx: number, by: number, br: number): Mask {
+  if (Math.max(ar, br) < THIN) return pixelLine(ax, ay, bx, by)
   const dx = bx - ax
   const dy = by - ay
   const len2 = dx * dx + dy * dy || 1

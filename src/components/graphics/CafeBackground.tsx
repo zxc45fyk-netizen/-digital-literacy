@@ -218,54 +218,124 @@ export function CafeLighting({ animate }: { animate: boolean }) {
 }
 
 /** 에스프레소 머신 (카운터 왼쪽). 증기와 커피 방울이 움직인다 */
+// 에스프레소 머신 색 (크롬·에나멜·구리)
+const M = {
+  ink: '#2a1a22',
+  chromeHi: '#eef3f6',
+  chrome: '#bcc7d0',
+  chromeMid: '#8f9ba7',
+  chromeDark: '#5d6874',
+  steel: '#3a434d',
+  enamel: '#3f8f86',
+  enamelHi: '#62b3a6',
+  enamelDark: '#2b665f',
+  copper: '#c8875a',
+  copperHi: '#f0b884',
+  recess: '#2b2127',
+  cup: '#f6efe0',
+  cupShade: '#d8ccb6',
+  coffee: '#6b3a22',
+}
+
+// [x, y, 너비, 높이, 색] — 장면 좌표(320×180). 상판(y 138~158) 가운데쯤에 놓이고 손님(x 96~)과 겹치지 않는다.
+const MACHINE: [number, number, number, number, string][] = [
+  // 컵 데우개 위의 잔들 (엎어 둔 잔·포개 둔 잔)
+  [13, 86, 8, 5, M.cup], [14, 85, 6, 1, M.cup], [19, 86, 2, 5, M.cupShade],
+  [24, 86, 8, 5, '#d9707a'], [25, 85, 6, 1, '#d9707a'], [30, 86, 2, 5, '#b4525d'],
+  [35, 86, 8, 5, M.cup], [36, 85, 6, 1, M.cup], [41, 86, 2, 5, M.cupShade],
+  [59, 82, 8, 4, M.cup], [60, 81, 6, 1, M.cup], [65, 82, 2, 4, M.cupShade],
+  [58, 86, 10, 5, M.cup], [66, 86, 2, 5, M.cupShade], [58, 86, 10, 1, '#ffffff'],
+  [72, 87, 7, 4, '#f2c14e'], [73, 86, 5, 1, '#f2c14e'], [77, 87, 2, 4, '#c99a2e'],
+  // 컵 데우개 난간
+  [9, 90, 78, 1, M.chromeHi], [9, 91, 78, 1, M.chromeMid], [9, 89, 1, 2, M.chrome], [86, 89, 1, 2, M.chrome],
+  // 윗덮개 (크롬)
+  [8, 92, 80, 4, M.chrome], [8, 92, 80, 1, M.chromeHi], [8, 95, 80, 1, M.chromeMid], [84, 92, 4, 4, M.chromeMid],
+  // 에나멜 몸체 (왼쪽 창문 빛, 오른쪽 그늘)
+  [8, 96, 80, 23, M.enamel], [8, 96, 3, 23, M.enamelHi], [84, 96, 4, 23, M.enamelDark], [8, 96, 80, 1, M.enamelDark],
+  // 가운데 구리 이름판과 원두 무늬
+  [40, 99, 16, 12, M.copper], [40, 99, 16, 1, M.copperHi], [40, 99, 1, 12, M.copperHi], [41, 100, 14, 10, '#7a4a30'],
+  [45, 102, 6, 6, '#3d2216'], [44, 103, 1, 4, '#3d2216'], [51, 103, 1, 4, '#3d2216'], [47, 102, 1, 2, M.copperHi], [48, 104, 1, 2, M.copperHi], [47, 106, 1, 2, M.copperHi],
+  // 상태 불빛 받침
+  [41, 113, 14, 4, M.steel],
+  // 단마다 추출 버튼 (왼쪽·오른쪽 그룹)
+  [15, 113, 4, 3, M.chromeHi], [21, 113, 4, 3, M.chrome], [27, 113, 4, 3, M.chrome], [33, 113, 4, 3, M.chrome],
+  [59, 113, 4, 3, M.chromeHi], [65, 113, 4, 3, M.chrome], [71, 113, 4, 3, M.chrome], [77, 113, 4, 3, M.chrome],
+  [15, 116, 4, 1, M.enamelDark], [21, 116, 4, 1, M.enamelDark], [27, 116, 4, 1, M.enamelDark], [33, 116, 4, 1, M.enamelDark],
+  [59, 116, 4, 1, M.enamelDark], [65, 116, 4, 1, M.enamelDark], [71, 116, 4, 1, M.enamelDark], [77, 116, 4, 1, M.enamelDark],
+  // 아래 크롬 띠
+  [8, 119, 80, 3, M.chrome], [8, 119, 80, 1, M.chromeHi], [8, 121, 80, 1, M.chromeMid],
+  // 추출 공간 (어두운 안쪽) + 양옆 기둥
+  [11, 122, 74, 22, M.recess], [11, 122, 74, 1, '#47363d'], [8, 122, 3, 22, M.enamel], [8, 122, 1, 22, M.enamelHi], [85, 122, 3, 22, M.enamelDark],
+  // 그룹 헤드 둘 (원통 + 포터필터 + 추출구)
+  [20, 122, 12, 4, M.chrome], [20, 122, 2, 4, M.chromeHi], [30, 122, 2, 4, M.chromeMid],
+  [21, 126, 10, 3, M.chromeDark], [21, 126, 10, 1, M.chromeMid], [24, 129, 4, 2, M.steel],
+  [64, 122, 12, 4, M.chrome], [64, 122, 2, 4, M.chromeHi], [74, 122, 2, 4, M.chromeMid],
+  [65, 126, 10, 3, M.chromeDark], [65, 126, 10, 1, M.chromeMid], [68, 129, 4, 2, M.steel],
+  // 포터필터 손잡이 (검은 손잡이 + 구리 고리)
+  [14, 127, 7, 2, M.ink], [12, 128, 3, 2, M.ink], [19, 127, 1, 2, M.copper],
+  [75, 127, 7, 2, M.ink], [81, 128, 3, 2, M.ink], [76, 127, 1, 2, M.copper],
+  // 왼쪽 잔 (에스프레소)
+  [21, 136, 10, 8, M.cup], [21, 136, 10, 1, '#ffffff'], [22, 137, 8, 1, M.coffee], [29, 137, 2, 7, M.cupShade],
+  [31, 138, 3, 1, M.cup], [33, 138, 1, 4, M.cup], [31, 141, 3, 1, M.cup], [19, 144, 14, 1, M.cup],
+  // 오른쪽 유리잔 (라테 층)
+  [65, 132, 10, 12, '#9ec9d6'], [66, 133, 8, 11, '#efe2c8'], [66, 138, 8, 3, '#a46a42'], [66, 141, 8, 3, '#7a4a30'],
+  [66, 133, 8, 2, '#fff8ea'], [66, 133, 1, 11, '#ffffff'], [73, 133, 1, 11, '#cdbfa6'],
+  // 물받이 (구멍 난 크롬 판) + 받침대
+  [9, 144, 78, 3, M.chromeMid], [9, 144, 78, 1, M.chromeHi],
+  [13, 145, 4, 1, M.steel], [19, 145, 4, 1, M.steel], [25, 145, 4, 1, M.steel], [31, 145, 4, 1, M.steel], [37, 145, 4, 1, M.steel],
+  [43, 145, 4, 1, M.steel], [49, 145, 4, 1, M.steel], [55, 145, 4, 1, M.steel], [61, 145, 4, 1, M.steel], [67, 145, 4, 1, M.steel],
+  [73, 145, 4, 1, M.steel], [79, 145, 4, 1, M.steel],
+  [8, 147, 80, 2, M.steel], [10, 149, 6, 1, M.ink], [80, 149, 6, 1, M.ink],
+  // 왼쪽 스팀 봉 (손잡이 + 꺾인 관)
+  [3, 99, 5, 3, M.ink], [4, 98, 3, 1, M.copper], [5, 102, 1, 3, M.chromeMid], [4, 105, 4, 3, M.chrome], [4, 105, 4, 1, M.chromeHi],
+  [5, 108, 2, 20, M.chromeHi], [6, 108, 1, 20, M.chromeMid], [4, 128, 3, 2, M.chromeMid],
+  // 오른쪽 온수 꼭지
+  [88, 104, 3, 3, M.chrome], [88, 104, 3, 1, M.chromeHi], [89, 107, 2, 9, M.chrome], [89, 107, 1, 9, M.chromeHi], [88, 116, 3, 2, M.chromeMid],
+]
+
+/** 카운터 왼쪽 에스프레소 머신: 컵 데우개, 압력계 둘, 구리 이름판, 그룹 헤드 둘, 잔, 물받이, 스팀 봉 */
 function EspressoMachine({ animate }: { animate: boolean }) {
+  const gauge = (cx: number, label: string) => (
+    <g key={label}>
+      <circle cx={cx} cy="106" r="6" fill={M.chromeMid} />
+      <circle cx={cx} cy="106" r="5" fill={M.chrome} />
+      <circle cx={cx} cy="106" r="4" fill={M.cup} />
+      <rect x={cx - 3} y="105" width="1" height="1" fill={M.chromeDark} />
+      <rect x={cx + 2} y="105" width="1" height="1" fill={M.chromeDark} />
+      <rect x={cx - 0.5} y="102.5" width="1" height="1" fill={M.chromeDark} />
+      <rect x={cx + 1} y="107" width="2" height="1" fill="#d9455f" />
+      <rect x={cx - 0.5} y="104" width="1" height="3" fill="#d9455f" />
+      <rect x={cx - 1} y="106" width="2" height="1" fill={M.ink} />
+    </g>
+  )
   return (
     <g>
-      {/* 몸체 */}
-      <rect x="10" y="94" width="46" height="30" fill="#9aa6b2" />
-      <rect x="10" y="94" width="46" height="3" fill="#c9d3dc" />
-      <rect x="12" y="98" width="42" height="1" fill="#7d8996" />
-      {/* 위쪽 컵 데우개 위의 작은 잔 */}
-      <rect x="14" y="90" width="6" height="4" fill="#f6efe0" />
-      <rect x="22" y="90" width="6" height="4" fill="#d9707a" />
-      <rect x="30" y="91" width="6" height="3" fill="#f6efe0" />
-      {/* 압력계 */}
-      <rect x="40" y="99" width="9" height="9" fill="#2a1a22" />
-      <rect x="41" y="100" width="7" height="7" fill="#f6efe0" />
-      <rect x="44" y="101" width="1" height="3" fill="#d9455f" />
-      <rect x="44" y="103" width="2" height="1" fill="#d9455f" />
-      {/* 추출구(그룹 헤드)와 손잡이 */}
-      <rect x="18" y="104" width="14" height="4" fill="#5a6470" />
-      <rect x="21" y="108" width="8" height="3" fill="#3a434d" />
-      <rect x="29" y="109" width="12" height="2" fill="#2a1a22" />
-      {/* 받침 위의 잔 */}
-      <rect x="20" y="116" width="10" height="7" fill="#f6efe0" />
-      <rect x="30" y="118" width="2" height="3" fill="#f6efe0" />
-      <rect x="21" y="117" width="8" height="2" fill="#6b3a22" />
-      {/* 떨어지는 커피 방울 */}
-      <rect x="24.5" y="111" width="1" height="4" fill="#6b3a22" className={animate ? 'anim-drip' : ''} />
-      {/* 물받이 */}
-      <rect x="14" y="122" width="34" height="2" fill="#5a6470" />
-      {/* 스팀 봉 */}
-      <rect x="51" y="104" width="2" height="12" fill="#c9d3dc" />
-      <rect x="50" y="115" width="4" height="2" fill="#9aa6b2" />
-      {/* 불빛 */}
-      <rect x="14" y="100" width="3" height="3" fill="#5ea84a" />
-      <rect x="14" y="104" width="3" height="3" fill="#f2c14e" className={animate ? 'anim-twinkle' : ''} />
-      {/* 증기 */}
+      {MACHINE.map(([x, y, w, h, fill], i) => (
+        <rect key={i} x={x} y={y} width={w} height={h} fill={fill} />
+      ))}
+      {gauge(28, 'l')}
+      {gauge(68, 'r')}
+      {/* 상태 불빛: 초록(켜짐), 노랑(데우는 중, 반짝임), 빨강 */}
+      <rect x="43" y="114" width="2" height="2" fill="#7ee07a" />
+      <rect x="47" y="114" width="2" height="2" fill="#f2c14e" className={animate ? 'anim-twinkle' : ''} />
+      <rect x="51" y="114" width="2" height="2" fill="#ff7a8a" opacity="0.55" />
+      {/* 추출구에서 떨어지는 커피 줄기 */}
+      <rect x="25.5" y="131" width="1" height="5" fill={M.coffee} className={animate ? 'anim-drip' : ''} />
+      <rect x="69.5" y="131" width="1" height="2" fill={M.coffee} className={animate ? 'anim-drip' : ''} style={{ animationDelay: '0.7s' }} />
+      {/* 스팀 봉 끝과 잔에서 피어오르는 김 */}
       {animate &&
         [0, 1, 2].map((i) => (
           <rect
-            key={i}
-            x={50 + (i % 2)}
-            y="110"
-            width="4"
-            height="4"
-            rx="2"
+            key={`w${i}`}
+            x={2 + (i % 2) * 2}
+            y="126"
+            width="5"
+            height="5"
+            rx="2.5"
             fill="#ffffff"
             opacity="0"
             className="anim-puff"
-            style={{ animationDelay: `${i * 0.9}s` }}
+            style={{ animationDelay: `${i * 0.85}s` }}
             shapeRendering="geometricPrecision"
           />
         ))}
@@ -273,15 +343,15 @@ function EspressoMachine({ animate }: { animate: boolean }) {
         [0, 1].map((i) => (
           <rect
             key={`c${i}`}
-            x={23 + i * 3}
-            y="112"
-            width="2"
+            x={23 + i * 4}
+            y="131"
+            width="3"
             height="3"
-            rx="1"
+            rx="1.5"
             fill="#ffffff"
             opacity="0"
             className="anim-puff"
-            style={{ animationDelay: `${0.4 + i * 1.1}s` }}
+            style={{ animationDelay: `${0.5 + i * 1.2}s` }}
             shapeRendering="geometricPrecision"
           />
         ))}
@@ -289,7 +359,6 @@ function EspressoMachine({ animate }: { animate: boolean }) {
   )
 }
 
-// 상판 나뭇결 (x, y, 길이)
 const GRAIN: [number, number, number][] = [
   [4, 141, 40],
   [70, 143, 52],
@@ -335,21 +404,22 @@ export function CafeCounter({ animate }: { animate: boolean }) {
       {planks.map((x) => (
         <rect key={x} x={x} y="163" width="1" height="17" fill="#40241a" />
       ))}
+      {/* 기계 그림자 (상판 위) */}
+      <rect x="4" y="150" width="88" height="2" fill="#2a160e" opacity="0.5" />
+      <EspressoMachine animate={animate} />
       <g transform="translate(0 24)">
-        <EspressoMachine animate={animate} />
-        {/* 설탕 단지 */}
-        <rect x="62" y="116" width="8" height="8" fill="#f6efe0" />
-        <rect x="61" y="114" width="10" height="2" fill="#d9707a" />
-        <rect x="62" y="123" width="8" height="1" fill="#c9bfae" />
+        {/* 설탕 단지 (종 왼쪽) */}
+        <rect x="266" y="116" width="8" height="8" fill="#f6efe0" />
+        <rect x="265" y="114" width="10" height="2" fill="#d9707a" />
+        <rect x="266" y="123" width="8" height="1" fill="#c9bfae" />
         {/* 계산대 종 */}
         <rect x="286" y="118" width="10" height="6" fill="#f2c14e" />
         <rect x="288" y="118" width="2" height="4" fill="#ffe29a" />
         <rect x="290" y="115" width="2" height="3" fill="#f2c14e" />
         <rect x="284" y="123" width="14" height="1" fill="#a86418" />
       </g>
-      {/* 기계·소품 그림자 */}
-      <rect x="12" y="148" width="44" height="2" fill="#2a160e" opacity="0.5" />
-      <rect x="60" y="148" width="12" height="1" fill="#2a160e" opacity="0.5" />
+      {/* 소품 그림자 */}
+      <rect x="264" y="148" width="12" height="1" fill="#2a160e" opacity="0.5" />
       <rect x="283" y="148" width="16" height="1" fill="#2a160e" opacity="0.5" />
     </svg>
   )

@@ -428,18 +428,30 @@ function restArm(BS: Space, side: -1 | 1): ArmParts {
 
 function arms(pose: Pose, fig: Figure): ArmParts[] {
   const { BS, HS } = fig
+  // 손님 자신의 왼팔(보는 사람 기준 오른쪽, side -1로 뒤집음)과 오른팔(보는 사람 기준 왼쪽)
   const left = restArm(BS, -1)
   const right = restArm(BS, 1)
+  // 턱 괴기·손 흔들기에서 상판에 남는 오른팔: 혼자 놓인 손처럼 가운데로 덜 뻗는다
+  const lone = () => {
+    right.fore = BS.capsule(22.5, 101, 5.6, 36, 104.6, 4.4)
+    right.cuff = inter(right.fore, BS.capsule(34.2, 104.4, 4.8, 36, 104.6, 4.8))
+    right.hand = union(BS.ellipse(40.6, 105.2, 5.4, 3.9), BS.ellipse(43.4, 103.8, 3.2, 2.8))
+    right.fingers = [
+      [BS.pt(41.4, 103.2), BS.pt(42, 105.8)],
+      [BS.pt(43.2, 103.6), BS.pt(43.8, 106.2)],
+    ]
+  }
   if (pose === 'chin') {
-    // 오른쪽 팔꿈치를 상판에 대고 손등으로 턱을 괸다
+    // 왼쪽 팔꿈치(보는 사람 기준 오른쪽)를 상판에 대고 손등으로 턱을 괸다
+    lone()
     const elbow = BS.pt(70, 98)
     const wrist = HS.pt(57.6, 56)
     const fore = bridge(elbow, BS.r(5.4), wrist, HS.r(3.6))
-    right.upper = BS.capsule(68.4, 63, 6.6, 70.6, 95, 5.8)
-    right.fore = fore
-    right.cuff = inter(fore, bridge(wrist, HS.r(4), HS.pt(58.6, 58.2), HS.r(4)))
-    right.hand = union(HS.ellipse(55.6, 49.6, 4.2, 4.6), HS.ellipse(57.6, 53.4, 3.4, 3))
-    right.fingers = [
+    left.upper = BS.capsule(68.4, 63, 6.6, 70.6, 95, 5.8)
+    left.fore = fore
+    left.cuff = inter(fore, bridge(wrist, HS.r(4), HS.pt(58.6, 58.2), HS.r(4)))
+    left.hand = union(HS.ellipse(55.6, 49.6, 4.2, 4.6), HS.ellipse(57.6, 53.4, 3.4, 3))
+    left.fingers = [
       [HS.pt(52.4, 48), HS.pt(54.4, 48.4)],
       [HS.pt(52.4, 50.2), HS.pt(54.4, 50.6)],
     ]
@@ -465,15 +477,17 @@ function arms(pose: Pose, fig: Figure): ArmParts[] {
     ]
     left.fingers = []
   } else if (pose === 'wave') {
+    // 왼손(보는 사람 기준 오른쪽)을 들어 흔든다
+    lone()
     const ex = 80
     const ey = 80
     const fore = BS.capsule(ex, ey, 5.4, 82, 60, 4)
-    right.upper = BS.capsule(68.4, 63, 6.6, ex, ey, 5.6)
-    right.fore = fore
-    right.cuff = inter(fore, BS.capsule(82, 60, 4.4, 81.6, 63, 4.4))
+    left.upper = BS.capsule(68.4, 63, 6.6, ex, ey, 5.6)
+    left.fore = fore
+    left.cuff = inter(fore, BS.capsule(82, 60, 4.4, 81.6, 63, 4.4))
     const hx = 82.4
     const hy = 52
-    right.hand = union(
+    left.hand = union(
       BS.ellipse(hx, hy + 2, 4.2, 4.2),
       BS.capsule(hx - 3, hy - 5, 0.95, hx - 3, hy + 1, 0.95),
       BS.capsule(hx - 1, hy - 6.4, 0.95, hx - 1, hy + 1, 0.95),
@@ -481,7 +495,7 @@ function arms(pose: Pose, fig: Figure): ArmParts[] {
       BS.capsule(hx + 3, hy - 4.6, 0.95, hx + 3, hy + 1, 0.95),
       BS.capsule(hx - 4.4, hy + 3.4, 1.3, hx - 6.6, hy - 0.4, 1.1),
     )
-    right.fingers = [-2, 0, 2].map((dx) => [BS.pt(hx + dx, hy - 3), BS.pt(hx + dx, hy + 1)])
+    left.fingers = [-2, 0, 2].map((dx) => [BS.pt(hx + dx, hy - 3), BS.pt(hx + dx, hy + 1)])
   }
   return [left, right]
 }

@@ -84,6 +84,21 @@ describe('손님 픽셀 초상화', () => {
     expect(filled(buildPortrait(look, base))).toBe(0)
   })
 
+  it('턱 괴기·손 흔들기에서도 반대쪽 팔은 상판 왼쪽에 남는다', () => {
+    // 예전에는 든 팔이 왼쪽 팔 자리를 대신해 화면 왼쪽 상판이 비고 팔 두 개가 오른쪽에 몰렸다
+    const leftCounter = (px: Uint8ClampedArray) => {
+      let n = 0
+      for (let y = TABLE_Y; y < PORTRAIT_H; y++) for (let x = 0; x < PORTRAIT_W / 2; x++) if (alphaAt(px, x, y) === 255) n++
+      return n
+    }
+    for (const c of CUSTOMERS) {
+      const rest = leftCounter(buildPortrait(c.look, base))
+      for (const pose of ['chin', 'wave'] as const) {
+        expect(leftCounter(buildPortrait(c.look, { ...base, pose }))).toBeGreaterThan(rest * 0.5)
+      }
+    }
+  })
+
   it('체형마다 어깨 너비와 앉은키가 다르다', () => {
     // 몸통 가장 넓은 줄의 너비, 머리 꼭대기 줄
     const measure = (px: Uint8ClampedArray) => {

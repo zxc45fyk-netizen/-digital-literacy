@@ -35,6 +35,32 @@ function frameImage(customer: Customer, f: PortraitFrame): ImageData {
 }
 
 /**
+ * 화면에 그릴 canvas 배율. 장면은 화면 크기에 맞춰 정수배가 아닌 비율(예: 2.7배)로 커지므로
+ * 128×160을 그대로 늘리면(pixelated) 픽셀이 2칸·3칸으로 들쭉날쭉해 얼굴선이 깨져 보인다.
+ * 그래서 canvas 안에서 먼저 6배로 또렷하게 키우고(최근접 이웃), 화면에는 부드럽게 줄여 보여 준다.
+ */
+const UPSCALE = 6
+let scratch: HTMLCanvasElement | null = null
+function drawUpscaled(canvas: HTMLCanvasElement, img: ImageData) {
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+  if (!scratch) {
+    scratch = document.createElement('canvas')
+    scratch.width = PORTRAIT_W
+    scratch.height = PORTRAIT_H
+  }
+  const sctx = scratch.getContext('2d')
+  if (!sctx) {
+    ctx.putImageData(img, 0, 0)
+    return
+  }
+  sctx.putImageData(img, 0, 0)
+  ctx.imageSmoothingEnabled = false
+  ctx.clearRect(0, 0, canvas.width, canvas.height)
+  ctx.drawImage(scratch, 0, 0, canvas.width, canvas.height)
+}
+
+/**
  * 학생 손님 픽셀 초상화 (128×160, 장면과 같은 픽셀 크기).
  * 대기: 숨쉬기(어깨 1px), 눈 깜빡임. 말할 때: 입 열고 닫기 + 고개 까딱. 표정이 바뀌면 들썩이며 감정 말풍선.
  */
@@ -112,7 +138,7 @@ export function CustomerSprite({ customer, expression, talking = false, pose = '
   // 들썩임 효과를 다시 시작하려고 감싼 div를 새로 붙인다)도 바로 그려서 손님이 사라지지 않는다.
   const paint = useCallback(
     (canvas: HTMLCanvasElement | null) => {
-      canvas?.getContext('2d')?.putImageData(img, 0, 0)
+      if (canvas) drawUpscaled(canvas, img)
     },
     [img],
   )
@@ -123,11 +149,11 @@ export function CustomerSprite({ customer, expression, talking = false, pose = '
       <div key={emote?.n ?? 0} className={`h-full w-full ${animate && emote ? 'anim-react' : ''}`}>
         <canvas
           ref={paint}
-          width={PORTRAIT_W}
-          height={PORTRAIT_H}
+          width={PORTRAIT_W * UPSCALE}
+          height={PORTRAIT_H * UPSCALE}
           role="img"
           aria-label={`${customer.name} 손님`}
-          className="pixelated block h-full w-full"
+          className="block h-full w-full"
         />
       </div>
       {e && (
